@@ -1,6 +1,6 @@
 // Controle de Safra – guarda o app no aparelho para abrir sem internet.
 // Ao publicar uma versão nova do index.html, aumente o número abaixo.
-const VERSAO = 'cs-2.0-1';
+const VERSAO = 'cs-2.1-1';
 const ARQUIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png', 'icone-512-maskable.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

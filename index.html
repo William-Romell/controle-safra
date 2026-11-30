@@ -349,6 +349,25 @@ table.t.plano .falta{font-size:12.5px;font-weight:600;color:#94650A}
   .guia .trilha{grid-template-columns:repeat(2,minmax(0,1fr))}
   .cols.empilhado .itens{max-height:200px}
   .selo{height:32px;font-size:12.5px}
+  /* tabelas como cartões (nada cortado, sem rolar para o lado) */
+  table.t.cartoes{display:block;overflow:visible;white-space:normal}
+  table.t.cartoes thead{display:none}
+  table.t.cartoes tbody,table.t.cartoes tfoot{display:block}
+  table.t.cartoes tr{display:block;border:1px solid var(--linha2);border-radius:10px;margin:0 0 8px;padding:8px 12px;background:var(--sup)}
+  table.t.cartoes td{display:flex;justify-content:flex-start;align-items:center;gap:10px;padding:4px 0;border:0;white-space:normal;text-align:left!important;background:none!important}
+  table.t.cartoes td::before{content:attr(data-label);flex:0 0 42%;font-size:12.5px;font-weight:600;color:var(--apagado)}
+  table.t.cartoes td[data-label=""]::before,table.t.cartoes td:first-child::before{display:none}
+  table.t.cartoes td:first-child{font-size:16px;padding-bottom:6px}
+  table.t.cartoes td:empty{display:none}
+  table.t.cartoes td input,table.t.cartoes td select,table.t.cartoes td .sel-cad{flex:1;min-width:0;width:auto!important}
+  table.t.cartoes tr.on{border-color:var(--verde);background:var(--verde-claro)}
+  table.t.cartoes tr.grupo{background:var(--verde-claro);border-color:var(--verde-medio)}
+  table.t.cartoes tr.grupo td::before{display:none}
+  table.t.cartoes tfoot tr{background:var(--sup2)}
+  table.t.cartoes tfoot td::before{display:none}
+  table.t.plano td.recuo{padding-left:0}
+  table.t.cartoes .seta{margin-left:0}
+  table.t.cartoes tfoot td{border-top:0}
   main .so-celular{display:inline-flex!important}
   main[data-aberto="1"] .cols.empilhado>.lista{display:none}
   .voltar-lista{margin-bottom:12px;width:100%}
@@ -366,7 +385,7 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
-const DBNOME = 'ControleSafra', VERSAO_APP = '2.0';
+const DBNOME = 'ControleSafra', VERSAO_APP = '2.1';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -678,6 +697,12 @@ function rerender() { render.manterScroll = true; render(); }
 // no celular: com um registro aberto, a lista some e aparece "← Voltar à lista"; os filtros ficam recolhidos
 let filtrosAbertos = false;
 function ajustesCelular(main, r, p) {
+  // tabelas viram cartões no celular: cada célula ganha o nome da sua coluna
+  $$('table.t', main).forEach(t => {
+    const h = $$('thead th', t).map(th => th.textContent.trim());
+    $$('tbody tr, tfoot tr', t).forEach(tr => { let i = 0; [...tr.children].forEach(td => { if (td.dataset.label === undefined) td.dataset.label = h[i] || ''; i += +(td.getAttribute('colspan') || 1); }); });
+    t.classList.add('cartoes');
+  });
   const cols = $('.cols.empilhado', main); if (!cols) { main.dataset.aberto = ''; return; }
   main.dataset.aberto = p.length ? '1' : '';
   if (p.length) { const v = document.createElement('button'); v.className = 'btn sec so-celular voltar-lista'; v.textContent = '← Voltar à lista'; v.onclick = () => ir(r); cols.parentNode.insertBefore(v, cols); }
