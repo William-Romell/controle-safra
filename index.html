@@ -415,6 +415,8 @@ table.t.plano .falta{font-size:12.5px;font-weight:600;color:#94650A}
 }
 .so-celular{display:none!important}
 .faixa-dev{background:var(--palha-claro);border:1px solid #EBD39B;color:#7A5200;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:8px;margin:-6px 0 14px}
+.add-prod{display:block;width:100%;margin:2px 0 8px;padding:7px 10px;border:1.5px dashed #9DB59D;border-radius:10px;background:transparent;color:#2E6B2E;font:inherit;font-weight:600;text-align:left;cursor:pointer}
+.add-prod small{font-weight:400;color:#6B7A6B;margin-left:4px}.add-prod:hover,.add-prod:focus-visible{background:#EEF5EE}
 </style></head>
 <body><div id="app"><nav class="menu"></nav><main></main></div>
 <div id="modal-fundo"><div id="modal"></div></div><div id="toast"></div>
@@ -423,7 +425,7 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
-const DBNOME = 'ControleSafra', VERSAO_APP = '2.2';
+const DBNOME = 'ControleSafra', VERSAO_APP = '2.3';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -1554,7 +1556,7 @@ async function importarCopia(arq) {
   let pac; try { pac = JSON.parse(await arq.text()); } catch (e) { return aviso('Arquivo inválido', 'Não foi possível ler o arquivo.'); }
   if (!pac || pac.app !== 'ControleSafra' || !Array.isArray(pac.dados)) return aviso('Arquivo inválido', 'Este arquivo não é uma cópia do Controle de Safra.');
   // só aceita registros conhecidos, com identificador simples (protege contra arquivo adulterado)
-  const ruins = pac.dados.filter(r => !r || typeof r !== 'object' || typeof r.id !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(r.id) || !(r._t === 'config' || TABELAS.includes(r._t)));
+  const ruins = pac.dados.filter(r => !r || typeof r !== 'object' || typeof r.id !== 'string' || !/^[A-Za-z0-9_.:-]{1,160}$/.test(r.id) || !(r._t === 'config' || TABELAS.includes(r._t)));
   if (ruins.length) return aviso('Arquivo inválido', `A cópia tem ${ruins.length} registro(s) que não pertencem ao Controle de Safra. Nada foi importado.`);
   const cont = {}; pac.dados.forEach(r => { if (r._t !== 'config' && !r.apagado) cont[r._t] = (cont[r._t] || 0) + 1; });
   const resumo = Object.entries(cont).map(([t, n]) => `• ${NOMES_TAB[t] || t}: ${n}`).join('\n') || '(vazia)';
@@ -1919,7 +1921,7 @@ function linhasProdutosOc(fech) {
   return ED.produtos.map((x, i) => {
     const pr = pegaMesmoApagado('produto', x.produto_id);
     const disp = todos('produto', y => y.status !== 'Inativo' || y.id === x.produto_id).sort(porNome).map(y => ({ v: y.id, t: y.nome }));
-    const un = pr && pr.unidade === 'sementes' ? `<select data-ocp="${i}" data-k="unidade_dose" style="width:130px">${optsFixas(['sementes/m', 'sementes/ha'], x.unidade_dose || 'sementes/m', null)}</select>` : `<span>${esc(unidadeDose(pr))}</span>`;
+    const un = pr && pr.unidade === 'sementes' ? `<select data-ocp="${i}" data-k="unidade_dose" style="width:130px">${optsFixas(['sementes/m', 'sementes/ha'], x.unidade_dose || 'sementes/m', null)}</select>` : `<span>${esc(x.unidade_fixa && x.unidade_dose ? x.unidade_dose : unidadeDose(pr))}</span>`;
     return `<tr><td>${fech ? `<b>${esc(pr ? pr.nome : '')}</b>` : `<select class="sel-prod" data-ocp="${i}" data-k="produto_id">${opts(disp, x.produto_id)}<option disabled>──────────────</option><option value="__novo__">+ Cadastrar produto novo…</option></select>`}</td>
     <td>${fech ? fdose(x.dose_rec) : `<input data-ocp="${i}" data-k="dose_rec" value="${esc(fdose(x.dose_rec))}" inputmode="decimal" style="width:110px">`}</td>
     ${fech ? `<td><input data-ocp="${i}" data-k="dose_apl" value="${esc(fdose(x.dose_apl))}" inputmode="decimal" style="width:110px"></td>` : ''}
@@ -1928,7 +1930,7 @@ function linhasProdutosOc(fech) {
 }
 function lerProdutosOc() {
   $$('[data-ocp]').forEach(el => { if (el.value === '__novo__') return; const x = ED.produtos[+el.dataset.ocp], k = el.dataset.k; x[k] = (k === 'dose_rec' || k === 'dose_apl') ? r3(pnum(el.value)) : el.value; });
-  ED.produtos.forEach(x => { const pr = pegaMesmoApagado('produto', x.produto_id); if (pr && pr.unidade !== 'sementes') x.unidade_dose = unidadeDose(pr); else if (pr && !x.unidade_dose) x.unidade_dose = 'sementes/m'; });
+  ED.produtos.forEach(x => { const pr = pegaMesmoApagado('produto', x.produto_id); if (x.unidade_fixa && x.unidade_dose) return; if (pr && pr.unidade !== 'sementes') x.unidade_dose = unidadeDose(pr); else if (pr && !x.unidade_dose) x.unidade_dose = 'sementes/m'; });
 }
 function fichaOcorrencia() {
   const o = ED, info = o.natureza === 'Informativa', nova = !o.id, fech = o.situacao === 'Fechada', vfech = !nova && mostraFechamento(o), edAb = nova || EDIT_AB === o.id;
@@ -2226,6 +2228,8 @@ TELAS.recomendacoes = main => {
   const tl = $('#rc-tal'); if (tl) tl.onchange = e => { FRC.talhao = e.target.value; rerender(); };
   $$('[data-seg]').forEach(b => b.onclick = () => { FRC[b.dataset.seg] = b.dataset.v; rerender(); });
   if (pl && FRC.cultura) FRC.modo === 'Planejado' ? ligarPlanejado(pl, tpsCult) : $$('[data-iroc]').forEach(b => b.onclick = () => ir('ocorrencias', b.dataset.iroc));
+  $$('[data-rcp]').forEach(b => b.onclick = () => { const [id, i] = b.dataset.rcp.split('|'); editarProdutoReco(id, +i); });
+  $$('[data-addoc]').forEach(b => b.onclick = () => acrescentarProdutoReco(b.dataset.addoc));
   const bv = $('#rc-vist'); if (bv) bv.onclick = () => registrarVistoria(pl, FRC.talhao ? tpsCult.filter(x => x.id === FRC.talhao) : tpsCult);
 };
 function legendaClasses() { return `<div class="legenda">${CLASSES_PRODUTO.map(c => `<span class="${COR_CLASSE(c)}"><i></i>${c}</span>`).join('')}</div>`; }
@@ -2319,22 +2323,32 @@ async function editarItemPrograma(it) {
   doseDigitada = '';
   const prog = programaDe(FRC.plano, FRC.cultura, FRC.talhao), ap = prog && (prog.aplicacoes || []).find(a => a.id === it.ap);
   const disp = todos('produto', y => y.status !== 'Inativo' || y.id === it.produto_id).sort(porNome).map(y => ({ v: y.id, t: `${y.nome} · ${y.classe || ''}` }));
-  const corpo = `<div class="nota">Aplicação: <b>${ap ? fdata(ap.data) + ' · ' + esc(ap.estadio) : ''}</b></div><div class="grade g2">${campo('Produto *', `<select id="m-ip">${opts(disp, it.produto_id || '')}<option disabled>──────────────</option><option value="__novo__">+ Cadastrar produto novo…</option></select>`)}
-  ${campo('Dose *', `<input id="m-id" inputmode="decimal" value="${esc(fdose(it.dose))}" placeholder="0,000">`)}</div><div class="nota" id="m-iu"></div>`;
+  const pr0 = it.produto_id ? pegaMesmoApagado('produto', it.produto_id) : null;
+  const selProd = pr0 ? `<input type="hidden" id="m-ip" value="${esc(it.produto_id)}">` : campo('Produto *', `<select id="m-ip">${opts(disp, it.produto_id || '')}<option disabled>──────────────</option><option value="__novo__">+ Cadastrar produto novo…</option></select>`);
+  const corpo = `<div class="nota">Aplicação: <b>${ap ? fdata(ap.data) + ' · ' + esc(ap.estadio) : ''}</b></div>${pr0 ? htmlCadastroProduto(pr0) : ''}<div class="grade g2">${selProd}
+  ${campo('<span id="m-idl">Dose recomendada</span> *', `<input id="m-id" inputmode="decimal" value="${esc(fdose(it.dose))}" placeholder="0,000">`)}</div>${pr0 ? '<div class="nota">Nome, classe e unidade são corrigidos também em Produtos e em todas as ocorrências deste produto.</div>' : ''}`;
   const bts = [{ txt: 'Salvar', val: 'salvar' }, { txt: 'Cancelar', val: false, cls: 'sec' }]; if (it.produto_id && it.dose != null) bts.push({ txt: 'Tirar do programa', val: 'tirar', cls: 'perigo' });
   const res = await modal(it.produto_id && it.dose != null ? 'Produto no programa' : 'Adicionar produto', corpo, bts, {
     onAbrir: m => {
-      const s = $('#m-ip', m), u = () => { const pr = pega('produto', s.value); $('#m-iu', m).textContent = pr ? 'Unidade da dose: ' + unidadeDose(pr) : ''; };
-      u(); s.onchange = () => { if (s.value !== '__novo__') return u(); doseDigitada = $('#m-id', m).value; modalResolver('novo'); };
+      const s = $('#m-ip', m), temCad = !!$('#m-pn', m);
+      const unids = (cl, at) => { if (temCad) $('#m-pu', m).innerHTML = optsFixas(unidadesProduto(cl), at, null); };
+      const u = () => { const pr = pega('produto', s.value), un = temCad ? $('#m-pu', m).value : (pr && pr.unidade); const t = un ? (un === 'sementes' ? 'sementes/m' : un + '/ha') : ''; $('#m-idl', m).textContent = 'Dose recomendada' + (t ? ` (${t})` : ''); };
+      const carrega = () => { const pr = pega('produto', s.value); if (temCad && pr) { $('#m-pn', m).value = pr.nome; $('#m-pc', m).innerHTML = optsFixasComAntigo(CLASSES_PRODUTO, pr.classe || ''); unids(pr.classe, pr.unidade || 'L'); } u(); };
+      if (temCad) { unids(pr0.classe, pr0.unidade || 'L'); $('#m-pc', m).onchange = () => { unids($('#m-pc', m).value, $('#m-pu', m).value); u(); }; $('#m-pu', m).onchange = u; }
+      u(); s.onchange = () => { if (s.value !== '__novo__') return carrega(); doseDigitada = $('#m-id', m).value; modalResolver('novo'); };
     },
-    validar: (v, m) => { if (v === 'tirar') return true; if (!$('#m-ip', m).value || $('#m-ip', m).value === '__novo__') return 'Escolha o produto.'; const d = pnum($('#m-id', m).value); if (!(d > 0)) return 'Informe a dose.'; return true; },
-    coletar: m => ({ ap: it.ap, produto_id: $('#m-ip', m).value, dose: r3(pnum($('#m-id', m).value)) })
+    validar: (v, m) => { if (v === 'tirar') return true; if (!$('#m-ip', m).value || $('#m-ip', m).value === '__novo__') return 'Escolha o produto.';
+      if ($('#m-pn', m)) { const e = validarCadastroProduto(m, $('#m-ip', m).value); if (e) return e; }
+      const d = pnum($('#m-id', m).value); if (!(d > 0)) return 'Informe a dose.'; return true; },
+    coletar: m => ({ ap: it.ap, produto_id: $('#m-ip', m).value, dose: r3(pnum($('#m-id', m).value)), _cad: $('#m-pn', m) ? { nome: $('#m-pn', m).value.trim(), classe: $('#m-pc', m).value, unidade: $('#m-pu', m).value } : null })
   });
   if (res === 'novo') { // cadastra o produto e volta para esta janela com ele escolhido
     const pr = await cadastroRapidoProduto(), d = pnum(doseDigitada);
     return editarItemPrograma(Object.assign({}, it, { produto_id: pr ? pr.id : it.produto_id, dose: Number.isNaN(d) ? null : d }));
   }
-  if (!res) return null; if (res.val === 'tirar') return 'tirar'; return res.dados;
+  if (!res) return null; if (res.val === 'tirar') return 'tirar';
+  const { _cad, ...item } = res.dados; if (_cad) await salvarCadastroProduto(pega('produto', item.produto_id), _cad);
+  return item;
 }
 // ---------- realizado ----------
 function ocorrenciasReco(pl, tpsCult) {
@@ -2430,6 +2444,81 @@ function graficoEstadios(tps, marcos) {
   const leg = `<div class="evo-leg"><span><i class="veg"></i>Vegetativo (VE, VC, V1…)</span><span><i class="rep"></i>Reprodutivo (mesmo com vegetativo junto): a linha fica laranja a partir daí</span><span>de cima (plantio) para baixo (hoje), ambos em azul · "+12 d" = dias desde o estádio anterior</span></div>`;
   return `<div class="evo-v">${vert}</div><div class="evo-v-leg">${leg}</div><div class="evo">${linhas}<div class="evo-eixo">${ticks.map(t => `<span style="left:${x(t)}">${t}</span>`).join('')}</div><div class="evo-leg"><span><i class="veg"></i>Vegetativo (VE, VC, V1…)</span><span><i class="rep"></i>Reprodutivo (mesmo com vegetativo junto): a linha fica laranja a partir daí</span><span>número embaixo = DAP · "+12 d" = dias desde o estádio anterior · azul = plantio e hoje</span></div></div>`;
 }
+// editar um produto direto do quadro de recomendações (troca de produto, dose, unidade ou exclusão)
+const UNIDADES_DOSE = ['L/ha', 'mL/ha', 'kg/ha', 'g/ha', 't/ha', 'mL/kg sem.', 'g/kg sem.', 'mL/100 kg sem.', 'sementes/m', 'sementes/ha'];
+// grava nome/classe/unidade do produto vindos das janelas de Recomendações (Planejado e Realizado)
+async function salvarCadastroProduto(p, d) {
+  if (!p || (p.nome === d.nome && p.classe === d.classe && p.unidade === d.unidade)) return false;
+  const mudouUn = p.unidade !== d.unidade, usos = todos('ocorrencia', y => (y.produtos || []).some(z => z.produto_id === p.id)).length;
+  Object.assign(p, { nome: d.nome, classe: d.classe, unidade: d.unidade }); await salvar('produto', p);
+  if (mudouUn) { const mud = []; todos('ocorrencia', y => (y.produtos || []).some(z => z.produto_id === p.id && !z.unidade_fixa)).forEach(y => { y.produtos.forEach(z => { if (z.produto_id === p.id && !z.unidade_fixa) z.unidade_dose = unidadeDose(p); }); mud.push({ t: 'ocorrencia', obj: y }); }); if (mud.length) await salvarVarios(mud); }
+  toast(`Cadastro de ${p.nome} atualizado (${usos} ocorrência(s) usam este produto).`); return true;
+}
+function htmlCadastroProduto(pr0) {
+  return `<div class="grade g3">${campo('Nome comercial *', `<input id="m-pn" value="${esc(pr0 ? pr0.nome : '')}">`)}${campo('Classe *', `<select id="m-pc">${optsFixasComAntigo(CLASSES_PRODUTO, pr0 ? pr0.classe : '')}</select>`)}${campo('Unidade do produto *', `<select id="m-pu"></select>`)}</div>`;
+}
+function validarCadastroProduto(m, pid) {
+  const nome = $('#m-pn', m).value.trim();
+  if (!nome) return 'Informe o nome comercial.'; if (!$('#m-pc', m).value) return 'Escolha a classe.';
+  if (todos('produto', y => y.id !== pid && norm(y.nome) === norm(nome)).length) return 'Já existe outro produto com este nome.';
+  const par = produtoParecido(nome, pid); if (par) return `Já existe "${par.nome}", parecido com este nome. Para usar aquele, escolha-o na lista de produtos.`;
+  return '';
+}
+// acrescenta um produto numa ocorrência pela visão Realizado (fechada = dose aplicada; aberta = dose recomendada)
+async function acrescentarProdutoReco(ocId, pre = {}) {
+  const o = pega('ocorrencia', ocId); if (!o) return; o.produtos = o.produtos || [];
+  const fech = o.situacao === 'Fechada', rotDose = fech ? 'Dose aplicada' : 'Dose recomendada';
+  const disp = todos('produto', y => y.status !== 'Inativo').sort(porNome).map(y => ({ v: y.id, t: `${y.nome}${y.classe ? ' · ' + y.classe : ''}` }));
+  const corpo = `<div class="nota">Ocorrência <b>Nº ${o.numero}</b> · ${fdata(dataAplicacao(o))} · ${esc(talhoesOcTxt(o))} · ${fech ? 'aplicada' : 'aberta'}</div>
+  <div class="grade g2">${campo('Produto *', `<select id="m-ap">${opts(disp, pre.pid || '', '— escolha —')}<option disabled>──────────────</option><option value="__novo__">+ Cadastrar produto novo…</option></select>`)}
+  ${campo(`<span id="m-adl">${rotDose}</span> *`, `<input id="m-ad" inputmode="decimal" placeholder="0,000" value="${esc(pre.dose || '')}">`)}</div>`;
+  let dig = '';
+  const r = await modal('Acrescentar produto', corpo, [{ txt: 'Acrescentar', val: 'ok' }, { txt: 'Cancelar', val: false, cls: 'sec' }], {
+    onAbrir: m => { const s = $('#m-ap', m), u = () => { const pr = pega('produto', s.value), un = pr && pr.unidade; $('#m-adl', m).textContent = rotDose + (un ? ` (${un === 'sementes' ? 'sementes/m' : un + '/ha'})` : ''); };
+      u(); s.onchange = () => { if (s.value !== '__novo__') return u(); dig = $('#m-ad', m).value; modalResolver('novo'); }; },
+    validar: (v, m) => { const pid = $('#m-ap', m).value; if (!pid || pid === '__novo__') return 'Escolha o produto.';
+      if (o.produtos.some(y => y.produto_id === pid)) return 'Este produto já está nesta ocorrência. Clique no cartão dele para mudar a dose.';
+      if (!(pnum($('#m-ad', m).value) > 0)) return 'Informe uma dose maior que zero.'; return true; },
+    coletar: m => ({ pid: $('#m-ap', m).value, d: r3(pnum($('#m-ad', m).value)) }) });
+  if (r === 'novo') { const pr = await cadastroRapidoProduto(); return acrescentarProdutoReco(ocId, { pid: pr ? pr.id : '', dose: dig }); }
+  if (!r) return;
+  const pr = pega('produto', r.dados.pid), ox = pega('ocorrencia', ocId); ox.produtos = ox.produtos || [];
+  ox.produtos.push({ produto_id: pr.id, dose_rec: r.dados.d, dose_apl: fech ? r.dados.d : null, unidade_dose: unidadeDose(pr), unidade_fixa: false });
+  await salvar('ocorrencia', ox); toast(`${pr.nome} acrescentado na ocorrência Nº ${ox.numero}.`); rerender();
+}
+async function editarProdutoReco(ocId, idx) {
+  const o = pega('ocorrencia', ocId); if (!o || !o.produtos[idx]) return;
+  const x = o.produtos[idx], fech = o.situacao === 'Fechada', pr0 = pegaMesmoApagado('produto', x.produto_id);
+  // a dose mostrada é a da visão Realizado: fechada = aplicada; aberta = recomendada (ainda não aplicada)
+  const rotDose = fech ? 'Dose aplicada' : 'Dose recomendada', dose0 = fech && x.dose_apl != null ? x.dose_apl : x.dose_rec;
+  const corpo = `<div class="nota">Ocorrência <b>Nº ${o.numero}</b> · ${fdata(dataAplicacao(o))} · ${esc(talhoesOcTxt(o))} · ${fech ? 'aplicada' : 'aberta'}</div>
+  <div class="grade g2">${campo('Nome comercial *', `<input id="m-pn" value="${esc(pr0 ? pr0.nome : '')}">`)}${campo('Classe *', `<select id="m-pc">${optsFixasComAntigo(CLASSES_PRODUTO, pr0 ? pr0.classe : '')}</select>`)}
+  ${campo('Unidade do produto *', `<select id="m-pu"></select>`)}${campo(`<span id="m-rdl">${rotDose}</span> *`, `<input id="m-rd" inputmode="decimal" value="${esc(fdose(dose0))}">`)}</div>
+  <div class="nota">Nome, classe e unidade são corrigidos também em Produtos e em todas as ocorrências deste produto.</div>`;
+  const r = await modal('Editar produto', corpo, [{ txt: 'Salvar', val: 'salvar' }, { txt: '+ Produto', val: 'acrescentar', cls: 'sec' }, { txt: 'Tirar desta recomendação', val: 'excluir', cls: 'perigo' }, { txt: 'Cancelar', val: false, cls: 'sec' }], {
+    onAbrir: m => {
+      const rot = () => { const u = $('#m-pu', m).value; $('#m-rdl', m).textContent = `${rotDose}${u ? ` (${u === 'sementes' ? 'sementes/m' : u + '/ha'})` : ''}`; };
+      const unids = (cl, at) => { $('#m-pu', m).innerHTML = optsFixas(unidadesProduto(cl), at, null); rot(); };
+      unids(pr0 ? pr0.classe : '', pr0 ? pr0.unidade : 'L');
+      $('#m-pc', m).onchange = () => unids($('#m-pc', m).value, $('#m-pu', m).value); $('#m-pu', m).onchange = rot;
+    },
+    validar: (v, m) => { if (v !== 'salvar') return true; const e = validarCadastroProduto(m, x.produto_id); if (e) return e;
+      if (!(pnum($('#m-rd', m).value) > 0)) return 'Informe uma dose maior que zero.'; return true; },
+    coletar: m => ({ nome: $('#m-pn', m).value.trim(), classe: $('#m-pc', m).value, unidade: $('#m-pu', m).value, d: r3(pnum($('#m-rd', m).value)) }) });
+  if (!r) return;
+  if (r.val === 'acrescentar') return acrescentarProdutoReco(ocId);
+  if (r.val === 'excluir') {
+    if (o.produtos.length === 1 && o.natureza === 'Recomendação') return aviso('Não é possível tirar', 'Uma Recomendação precisa de pelo menos um produto. Para tirar tudo, abra a ocorrência e apague-a.');
+    if (!await confirma('Tirar da recomendação', `Tirar ${pr0 ? pr0.nome : 'este produto'} da ocorrência Nº ${o.numero}? O cadastro do produto continua em Produtos.`, 'Tirar', 1)) return;
+    o.produtos.splice(idx, 1); await salvar('ocorrencia', o); toast('Produto tirado da ocorrência.'); return rerender();
+  }
+  const d = r.dados, p = pega('produto', x.produto_id);
+  const mudouCad = await salvarCadastroProduto(p, d);
+  const ox = pega('ocorrencia', ocId), y = ox.produtos[idx]; // relê: o cadastro pode ter atualizado a ocorrência
+  if (fech) { if (y.dose_apl != null || d.d !== y.dose_rec) y.dose_apl = d.d; } else y.dose_rec = d.d;
+  Object.assign(y, { unidade_dose: unidadeDose(p), unidade_fixa: false });
+  await salvar('ocorrencia', ox); if (!mudouCad) toast('Dose atualizada.'); rerender();
+}
 function quadroRealizado(pl, tpsCult) {
   let oc = ocorrenciasReco(pl, tpsCult); if (FRC.talhao) oc = oc.filter(o => (o.talhoes || []).includes(FRC.talhao));
   if (!oc.length) return `<div class="card vazio">Nenhuma ocorrência de Recomendação para ${esc(nomeItem(FRC.cultura))} neste plano${FRC.talhao ? ' e talhão' : ''}.</div>`;
@@ -2441,7 +2530,7 @@ function quadroRealizado(pl, tpsCult) {
     return `<div class="coluna"><div class="col-cab"><div class="col-titulo">${cabData(k, [...new Set(g.map(o => estTxt(o)).filter(Boolean))].join(', '), ref.data, antReal(ci), g.some(o => o.situacao === 'Fechada') ? Math.max(difDias(k, hojeISO()), 0) : null)}</div></div><div class="col-corpo">
     ${g.map(o => [...(o.produtos || [])].sort((a, b) => porClasse(a.produto_id, b.produto_id)).map(x => { const pr = pegaMesmoApagado('produto', x.produto_id), apl = o.situacao === 'Fechada';
       const dose = apl && x.dose_apl != null ? x.dose_apl : x.dose_rec;
-      return cartaoProduto(pr, `${fdose(dose) || '—'} ${esc(x.unidade_dose || unidadeDose(pr))}`, `<em>Nº ${o.numero} · ${apl ? 'aplicado' : 'aberta'}</em>`, `data-iroc="${o.id}" style="${apl ? '' : 'border-style:dashed'}"`); }).join('') || `<button type="button" class="cartao cls-outro" data-iroc="${o.id}"><b>Nº ${o.numero}</b><span>sem produtos</span></button>`).join('')}
+      return cartaoProduto(pr, `${fdose(dose) || '—'} ${esc(x.unidade_dose || unidadeDose(pr))}`, `<em>Nº ${o.numero} · ${apl ? 'aplicado' : 'aberta'}</em>`, `data-rcp="${o.id}|${o.produtos.indexOf(x)}" title="Editar produto, dose ou unidade" style="${apl ? '' : 'border-style:dashed'}"`); }).join('') + `<button type="button" class="add-prod" data-addoc="${o.id}" title="Acrescentar produto na ocorrência Nº ${o.numero}">+ Produto <small>Nº ${o.numero}</small></button>`).join('')}
   </div></div>`; }).join('')}</div>${tabelaDapDea(FRC.talhao ? tpsCult.filter(x => x.id === FRC.talhao) : tpsCult)}${tabelaEstadios(FRC.talhao ? tpsCult.filter(x => x.id === FRC.talhao) : tpsCult)}</section>`;
 }
 
@@ -2617,8 +2706,11 @@ async function lerRemoto() {
   else { const raw = await ghPedido(caminhoDados(), { headers: { Accept: 'application/vnd.github.raw+json' } }); txt = await raw.text(); }
   let pacote; try { pacote = JSON.parse(txt); } catch (e) { throw new Error('O arquivo dados.json do GitHub está danificado. Nada foi alterado.'); }
   if (!pacote || pacote.app !== 'ControleSafra' || !Array.isArray(pacote.dados)) throw new Error('O arquivo dados.json do GitHub não é do Controle de Safra. Nada foi alterado.');
-  const ruins = pacote.dados.filter(x => !x || typeof x.id !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(x.id) || !(x._t === 'config' || TABELAS.includes(x._t)));
-  if (ruins.length) throw new Error('O arquivo dados.json do GitHub tem registros estranhos. Nada foi alterado.');
+  // registro com identificador fora do padrão ou de tipo desconhecido: é deixado de lado (os demais sincronizam normalmente)
+  const ruim = x => !x || typeof x !== 'object' || typeof x.id !== 'string' || !/^[A-Za-z0-9_.:-]{1,160}$/.test(x.id) || !(x._t === 'config' || TABELAS.includes(x._t));
+  const ruins = pacote.dados.filter(ruim);
+  if (ruins.length) { console.warn('Registros ignorados do dados.json:', ruins.slice(0, 20)); pacote.dados = pacote.dados.filter(x => !ruim(x)); pacote.ignorados = ruins.length; pacote.ignorados_ex = ruins.slice(0, 3).map(x => `${x && x._t}:${String(x && x.id).slice(0, 40)}`).join(', '); }
+  if (ruins.length > pacote.dados.length) throw new Error('O arquivo dados.json do GitHub tem registros estranhos demais. Nada foi alterado.');
   return { sha: j.sha, pacote };
 }
 async function gravarRemoto(registros, sha) {
@@ -2719,6 +2811,7 @@ async function sincronizar(tentativa = 1) {
   sincronizando = true; marcarBotoesSync(true);
   try {
     const { sha, pacote } = await lerRemoto();
+    if (pacote && pacote.ignorados) setTimeout(() => toast(`${pacote.ignorados} registro(s) com formato estranho no GitHub foram deixados de lado (${pacote.ignorados_ex}).`, 1), 2500);
     const remotos = pacote ? pacote.dados : [], locais = registrosLocais();
     const copiaAntes = JSON.parse(JSON.stringify(locais.filter(r => r.id !== 'config').concat([limpo(CONFIG)])));
     const TEM_DADOS = ['produtor', 'fazenda', 'talhao', 'plano', 'ocorrencia', 'produto', 'maquina', 'funcionario', 'programa'];
