@@ -453,7 +453,7 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
-const DBNOME = 'ControleSafra', VERSAO_APP = '3.6';
+const DBNOME = 'ControleSafra', VERSAO_APP = '3.7';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -1726,7 +1726,7 @@ async function importarCopia(arq) {
 }
 
 'use strict';
-const FPL = { busca: '' };
+const FPL = { produtor: '', busca: '' };
 let NOVO = null; // assistente de novo plano
 function nomePlano(pl) { if (!pl) return ''; return `${nomeProdutor(pl.produtor_id)} · ${anoPl(pl)} ${safraPl(pl)}`; }
 function talhoesPlano(plId) { return todos('talhao_plano', x => x.plano_id === plId).sort((a, b) => nomeTalhao(a.talhao_id).localeCompare(nomeTalhao(b.talhao_id), 'pt-BR')); }
@@ -1764,14 +1764,15 @@ TELAS.planos = (main, p) => {
   const sel = p[0], tpSel = p[1];
   if (sel === 'novo') return telaNovoPlano(main);
   NOVO = null;
-  const lst = todos('plano', x => !FPL.busca || norm(nomePlano(x)).includes(norm(FPL.busca)));
+  const lst = todos('plano', x => (!FPL.produtor || x.produtor_id === FPL.produtor) && (!FPL.busca || norm(nomePlano(x)).includes(norm(FPL.busca))));
   lst.sort((a, b) => anoPl(b).localeCompare(anoPl(a)) || nomeProdutor(a.produtor_id).localeCompare(nomeProdutor(b.produtor_id), 'pt-BR'));
   const grupos = {}; lst.forEach(x => { const g = anoPl(x); (grupos[g] = grupos[g] || []).push(x); });
   const pl = pega('plano', sel);
   main.innerHTML = topo('Safra', 'Plano de safra', `<button class="btn" onclick="NOVO=null;ir('planos','novo')">+ Novo plano</button>`) +
-    `<div class="cols empilhado"><section class="lista"><div class="filtros">${campo('Buscar', `<input id="f-busca" type="search" placeholder="Produtor, ano ou safra" value="${esc(FPL.busca)}">`)}</div>
+    `<div class="cols empilhado"><section class="lista"><div class="filtros">${campo('Produtor', `<select id="fp-prod">${optsProdutores(FPL.produtor, 'Todos', false)}</select>`)}${campo('Buscar', `<input id="f-busca" type="search" placeholder="Ano ou safra" value="${esc(FPL.busca)}">`)}</div>
     <div class="itens">${Object.keys(grupos).map(g => `<div class="grp">${esc(g)}</div>` + grupos[g].map(x => `<button class="item ${x.id === sel ? 'on' : ''}" onclick="ir('planos','${x.id}')"><b>${esc(nomeProdutor(x.produtor_id))}</b> <small>· ${esc(safraPl(x))} · ${talhoesPlano(x.id).length} talhão(ões)</small> ${badgeStatus(statusPlano(x))}</button>`).join('')).join('') || '<div class="vazio">Nenhum plano. Clique em "+ Novo plano".</div>'}
     </div></section><div class="ficha">${pl ? fichaPlano(pl, tpSel) : '<div class="card vazio">Escolha um plano na lista ou clique em "+ Novo plano".</div>'}</div></div>`;
+  $('#fp-prod').onchange = e => { FPL.produtor = e.target.value; rerender(); };
   const b = $('#f-busca'); b.oninput = () => { FPL.busca = b.value; const pos = b.selectionStart; rerender(); const nb = $('#f-busca'); nb.focus(); nb.setSelectionRange(pos, pos); };
   if (pl) ligarPlano(pl, tpSel);
 };
@@ -1893,7 +1894,7 @@ async function reabrirTalhoesAuto(oc) {
 
 /* ---------- novo plano (3 passos) ---------- */
 function telaNovoPlano(main) {
-  if (!NOVO) NOVO = { passo: 1, produtor_id: '', ano: anoAgricolaAtual(), safra: '', tals: {} };
+  if (!NOVO) NOVO = { passo: 1, produtor_id: FPL.produtor || '', ano: anoAgricolaAtual(), safra: '', tals: {} };
   const N = NOVO;
   const passos = ['Produtor, ano e safra', 'Talhões e área', 'Cultura e variedade'];
   let corpo = '';
