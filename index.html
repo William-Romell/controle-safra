@@ -409,7 +409,7 @@ table.t.plano .falta{font-size:12.5px;font-weight:600;color:#94650A}
   .voltar-lista{margin-bottom:12px;width:100%}
   .cols.empilhado .lista .filtros{display:none!important}
   .cols.empilhado .lista .filtros.aberto{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px}
-  .cols.empilhado .lista .filtros.aberto .campo:has(input[type=search]){grid-column:1/-1}
+  .cols.empilhado .lista .filtros.aberto .campo:has(input[type=search]),.cols.empilhado .lista .filtros.aberto label.chk{grid-column:1/-1}
   .cols.empilhado .lista .filtros.aberto>*{flex:none;width:100%} .cols.empilhado .lista .filtros.aberto .grade{grid-template-columns:1fr;gap:10px} /* filtros um embaixo do outro */
   .cols.empilhado .itens{max-height:none} /* lista inteira, rolando a página */
   main:not([data-aberto="1"]) .cols.empilhado>.ficha{display:none} /* sem registro aberto: não mostra o quadro vazio */
@@ -453,7 +453,7 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
-const DBNOME = 'ControleSafra', VERSAO_APP = '3.5';
+const DBNOME = 'ControleSafra', VERSAO_APP = '3.6';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -933,7 +933,7 @@ async function iniciar() {
 }
 
 'use strict';
-const FILTRO = { prod: { busca: '', inat: false }, faz: { busca: '', inat: false }, pdt: { busca: '', classe: '', inat: false }, maq: { produtor: '', busca: '', inat: false }, fun: { produtor: '', busca: '', inat: false } };
+const FILTRO = { prod: { busca: '', inat: false }, faz: { busca: '', inat: false, produtor: '', plano: '' }, pdt: { busca: '', classe: '', inat: false }, maq: { produtor: '', busca: '', inat: false }, fun: { produtor: '', busca: '', inat: false } };
 const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 const TIPOS_CONTRATO = ['Próprio', 'Arrendamento', 'Parceria'];
 
@@ -1005,15 +1005,30 @@ async function apagarProdutor(r) {
 }
 
 /* ================= FAZENDAS E TALHÕES ================= */
+// talhões que entram no filtro Produtor → Plano de Fazendas e talhões (null = sem filtro)
+function talhoesFiltroFaz(f) {
+  if (!f.produtor) return null;
+  const ids = new Set(), pls = todos('plano', pl => pl.produtor_id === f.produtor && (!f.plano || pl.id === f.plano)).map(pl => pl.id);
+  todos('talhao_plano', tp => pls.includes(tp.plano_id)).forEach(tp => ids.add(tp.talhao_id));
+  if (!f.plano) todos('contrato', c => c.produtor_id === f.produtor).forEach(c => ids.add(c.talhao_id));
+  return ids;
+}
 TELAS.fazendas = (main, p) => {
   const f = FILTRO.faz, sel = p[0];
-  const lst = todos('fazenda', r => (f.inat || r.status !== 'Inativo') && bate(f, r.nome, r.municipio)).sort(porNome);
+  if (f.plano && !todos('plano', pl => pl.id === f.plano && pl.produtor_id === f.produtor).length) f.plano = '';
+  const filtT = talhoesFiltroFaz(f), plsProd = f.produtor ? todos('plano', pl => pl.produtor_id === f.produtor).sort((a, b) => anoPl(b).localeCompare(anoPl(a))) : [];
+  const lst = todos('fazenda', r => (f.inat || r.status !== 'Inativo') && bate(f, r.nome, r.municipio) && (!filtT || todos('talhao', t => t.fazenda_id === r.id && filtT.has(t.id)).length)).sort(porNome);
+  const extraF = campo('Produtor', `<select id="fz-prod">${optsProdutores(f.produtor, 'Todos', false)}</select>`)
+    + campo('Plano', `<select id="fz-plano" ${f.produtor ? '' : 'disabled'}>${f.produtor ? opts(plsProd.map(pl => ({ v: pl.id, t: nomePlanoCurto(pl) })), f.plano, 'Todos') : '<option value="">Todos</option>'}</select>`);
   const r = sel === 'novo' ? { status: 'Ativo', uf: '' } : pega('fazenda', sel);
   main.innerHTML = topo('Cadastros', 'Fazendas e talhões', `<button class="btn" onclick="ir('fazendas','novo')">+ Nova fazenda</button>`) +
-    `<div class="cols empilhado"><section class="lista">${filtrosLista('faz', 'Nome ou município')}
+    `<div class="cols empilhado"><section class="lista">${filtrosLista('faz', 'Nome ou município', extraF)}
     <div class="itens">${lst.map(x => `<button class="item ${x.id === sel ? 'on' : ''}" onclick="ir('fazendas','${x.id}')"><b>${esc(x.nome)}</b> <small>· ${esc(x.municipio)}/${esc(x.uf)} · ${farea(areaFazenda(x.id))} ha${x.status === 'Inativo' ? ' · inativa' : ''}</small></button>`).join('') || '<div class="vazio">Nenhuma fazenda cadastrada.</div>'}
     </div></section><div class="ficha">${r ? fichaFazenda(r) : '<div class="card vazio">Escolha uma fazenda na lista ou clique em "+ Nova fazenda".</div>'}</div></div>`;
   ligarFiltros(main, 'faz');
+  $('#fz-prod').onchange = e => { f.produtor = e.target.value; f.plano = ''; rerender(); };
+  $('#fz-plano').onchange = e => { f.plano = e.target.value; rerender(); };
+  const vt = $('#z-vertodos'); if (vt) vt.onclick = () => { f.produtor = ''; f.plano = ''; rerender(); };
   if (r) {
     $('#z-uf').onchange = e => { $('#z-mun').innerHTML = optsFixas(MUNICIPIOS[e.target.value] || [], '', '— escolha o município —'); };
     $('#z-salvar').onclick = () => salvarFazenda(r);
@@ -1024,14 +1039,15 @@ TELAS.fazendas = (main, p) => {
   }
 };
 function fichaFazenda(r) {
-  const tals = r.id ? todos('talhao', t => t.fazenda_id === r.id).sort(porNome) : [];
+  const talsTodos = r.id ? todos('talhao', t => t.fazenda_id === r.id).sort(porNome) : [], filtT = talhoesFiltroFaz(FILTRO.faz);
+  const tals = filtT ? talsTodos.filter(t => filtT.has(t.id)) : talsTodos;
   return `<section class="card" data-form><div class="cab"><h2>${r.id ? esc(r.nome) : 'Nova fazenda'}</h2></div>
   <div class="grade">${campo('Nome *', inp('z-nome', r.nome))}${campo('Estado (UF) *', `<select id="z-uf">${optsFixas(UFS, r.uf)}</select>`)}
   ${campo('Município *', `<select id="z-mun">${optsFixas(MUNICIPIOS[r.uf] || [], r.municipio, '— escolha o município —')}</select>`)}
   ${campo('Região', inp('z-reg', r.regiao))}${campo('Inscrição estadual', inp('z-ie', r.inscricao_estadual))}
   ${campo('Status *', `<select id="z-status">${optsFixas(['Ativo', 'Inativo'], r.status, null)}</select>`)}</div>
   <div class="linha"><button class="btn" id="z-salvar">Salvar</button>${r.id ? '<button class="btn perigo" id="z-apagar">Apagar</button>' : ''}</div></section>
-  ${r.id ? `<section class="card"><div class="cab"><h2>Talhões</h2><button class="btn sec" id="z-novotal">+ Novo talhão</button></div>
+  ${r.id ? `<section class="card"><div class="cab"><h2>Talhões</h2><button class="btn sec" id="z-novotal">+ Novo talhão</button></div>${filtT && tals.length < talsTodos.length ? `<div class="nota">Mostrando ${tals.length} de ${talsTodos.length} talhões (filtro de produtor/plano). <button type="button" class="link" id="z-vertodos">ver todos</button></div>` : ''}
   ${tals.length ? `<table class="t"><thead><tr><th>Talhão</th><th>Área (ha)</th><th>Status</th><th>Produtor · posse</th><th></th></tr></thead><tbody>
   ${tals.map(t => { const c = contratoVigente(t.id) || contratoAtual(t.id); const venc = c && c.fim && c.fim < hojeISO(); return `<tr><td><b>${esc(t.nome)}</b></td><td>${farea(t.area_ha)}</td><td>${badgeStatus(t.status)}</td>
    <td>${c ? esc(textoPosse(c)) + (venc ? ' <span class="badge b-verm">vencido</span>' : c.inicio > hojeISO() ? ' <span class="badge b-azul">futuro</span>' : '') : '<span class="badge b-verm">sem produtor</span>'}</td>
@@ -2398,7 +2414,7 @@ function estadiosOc(o) {
 
 /* ================= VISÃO DE RECOMENDAÇÕES =================
    Colunas sempre por data. Cada coluna = uma aplicação (data + estágio obrigatório). */
-const FRC = { plano: '', cultura: '', modo: 'Planejado', talhao: '' };
+const FRC = { produtor: '', plano: '', cultura: '', modo: 'Planejado', talhao: '' };
 const COR_CLASSE = c => 'cls-' + norm(c || 'outro').replace(/[^a-z]/g, '');
 function programaDe(planoId, culturaId, tpId) { return todos('programa', x => x.plano_id === planoId && x.cultura_id === culturaId && x.talhao_plano_id === tpId)[0] || null; }
 // chave de uma aplicação (data + estágio + produtos e doses): serve para achar talhões com a mesma aplicação planejada
@@ -2440,9 +2456,29 @@ function faixaPlantio(ref, tpsCult) {
     ${faixaVariedade(tpsCult)}
     ${ref.faltam ? `<div><span>Atenção</span><small>${ref.faltam} talhão(ões) sem data de plantio</small></div>` : ''}</div>`;
 }
+// Produtor → Plano (Recomendações e Estágios): o plano escolhido manda; o produtor vem dele
+const nomePlanoCurto = pl => pl ? `${anoPl(pl)} · ${safraPl(pl)}` : '';
+function produtorPlano(F) {
+  const todosPl = todos('plano').sort((a, b) => anoPl(b).localeCompare(anoPl(a)) || nomePlano(a).localeCompare(nomePlano(b), 'pt-BR'));
+  const prods = [...new Set(todosPl.map(p => p.produtor_id))].filter(Boolean).sort((a, b) => nomeProdutor(a).localeCompare(nomeProdutor(b), 'pt-BR'));
+  const atual = pega('plano', F.plano);
+  if (atual) F.produtor = atual.produtor_id;
+  if (!prods.includes(F.produtor)) F.produtor = prods[0] || '';
+  const planos = todosPl.filter(p => p.produtor_id === F.produtor);
+  if (!planos.some(p => p.id === F.plano)) F.plano = planos[0] ? planos[0].id : '';
+  return { prods, planos };
+}
+function htmlProdutorPlano(F, px) {
+  const { prods, planos } = produtorPlano(F);
+  return campo('Produtor', `<select id="${px}-prod">${opts(prods.map(id => ({ v: id, t: nomeProdutor(id) })), F.produtor, prods.length ? null : '— nenhum produtor com plano —')}</select>`)
+    + campo('Plano', `<select id="${px}-plano" ${planos.length ? '' : 'disabled'}>${opts(planos.map(p => ({ v: p.id, t: nomePlanoCurto(p) })), F.plano, planos.length ? null : '— nenhum plano —')}</select>`);
+}
+function ligarProdutorPlano(F, px, limpa) {
+  const pd = $(`#${px}-prod`); if (pd) pd.onchange = () => { F.produtor = pd.value; F.plano = ''; limpa(); produtorPlano(F); rerender(); };
+  const pp = $(`#${px}-plano`); if (pp) pp.onchange = () => { F.plano = pp.value; limpa(); rerender(); };
+}
 TELAS.recomendacoes = main => {
-  const planos = todos('plano').sort((a, b) => anoPl(b).localeCompare(anoPl(a)) || nomePlano(a).localeCompare(nomePlano(b), 'pt-BR'));
-  if (!pega('plano', FRC.plano)) FRC.plano = planos[0] ? planos[0].id : '';
+  const { planos } = produtorPlano(FRC);
   const pl = pega('plano', FRC.plano), tps = pl ? talhoesPlano(pl.id) : [];
   const culturas = [...new Set(tps.map(x => x.cultura_id).filter(Boolean))].sort((a, b) => nomeItem(a).localeCompare(nomeItem(b), 'pt-BR'));
   if (!culturas.includes(FRC.cultura)) FRC.cultura = culturas[0] || '';
@@ -2456,13 +2492,13 @@ TELAS.recomendacoes = main => {
   else if (!culturas.length) corpo = '<div class="card vazio">Os talhões deste plano ainda não têm cultura. Abra o plano e informe a cultura de cada talhão.</div>';
   else corpo = FRC.modo === 'Planejado' ? quadroPlanejado(pl, tpsCult) : quadroRealizado(pl, tpsCult);
   main.innerHTML = topo('Safra', 'Visão de recomendações') + `<section class="card filtros-reco">
-    <div class="filtros-linha">${campo('Plano', `<select id="rc-plano">${opts(planos.map(p => ({ v: p.id, t: nomePlano(p) })), FRC.plano, planos.length ? null : '— nenhum plano —')}</select>`)}
+    <div class="filtros-linha">${htmlProdutorPlano(FRC, 'rc')}
     ${campo('Cultura', `<select id="rc-cult">${opts(culturas.map(c => ({ v: c, t: nomeItem(c) })), FRC.cultura, culturas.length ? null : '—')}</select>`)}
     ${campo('Visão', seg('modo', ['Planejado', 'Realizado']))}
     ${campo('Talhão', `<select id="rc-tal">${opts(tpsCult.map(x => ({ v: x.id, t: `${nomeTalhao(x.talhao_id)} · ${farea(x.area_plantada)} ha${FRC.modo === 'Planejado' && pl && !programaDe(pl.id, FRC.cultura, x.id) ? ' (sem programa)' : ''}` })), FRC.talhao, FRC.modo === 'Realizado' ? 'Todos' : null)}</select>`)}</div>
     ${pl && FRC.cultura ? `<div class="nota">${esc(nomeItem(FRC.cultura))} · ${tpsCult.length} talhão(ões) · ${farea(area)} ha. ${FRC.modo === 'Planejado' ? 'Cada talhão tem o seu programa. Cada coluna é uma aplicação planejada, em ordem de data, com o estágio previsto. Use "Copiar para outros talhões" quando o programa for o mesmo em um, vários ou todos os talhões.' : 'Colunas pela data da aplicação: data real quando a ocorrência foi fechada; data ideal quando ainda está aberta. Cartão cheio = aplicado; contorno tracejado = recomendado, ainda aberto.'}</div>` : ''}
   </section>${corpo}${legendaClasses()}`;
-  $('#rc-plano').onchange = e => { FRC.plano = e.target.value; FRC.cultura = ''; FRC.talhao = ''; rerender(); };
+  ligarProdutorPlano(FRC, 'rc', () => { FRC.cultura = ''; FRC.talhao = ''; });
   $('#rc-cult').onchange = e => { FRC.cultura = e.target.value; FRC.talhao = ''; rerender(); };
   const tl = $('#rc-tal'); if (tl) tl.onchange = e => { FRC.talhao = e.target.value; rerender(); };
   $$('[data-seg]').forEach(b => b.onclick = () => { FRC[b.dataset.seg] = b.dataset.v; rerender(); });
@@ -2791,7 +2827,7 @@ function quadroRealizado(pl, tpsCult) {
 }
 
 // ---------- guia Estágios: todos os talhões juntos ----------
-const FES = { plano: '', cultura: '' };
+const FES = { produtor: '', plano: '', cultura: '' };
 function faseEstadio(o) { return !o ? '' : (o.estadio_r || /^R/.test(o.estadio)) ? 'rep' : /^V(E|C)/.test(o.estadio) ? 'emer' : 'veg'; }
 // estágio atual = o mais avançado já registrado (o estágio não volta); R manda sobre V; empate: o registro mais recente
 function ordemEstadio(e) { const m = String(e || '').match(/^(VE|VC|V(\d+)|R(\d)(?:\.(\d))?)/); if (!m) return -1; return m[1] === 'VE' ? 0 : m[1] === 'VC' ? 1 : m[2] ? 1 + +m[2] : 100 + +m[3] * 10 + +(m[4] || 0); }
@@ -2801,8 +2837,8 @@ function ultimoRegistroEstadio(tp) {
     .sort((a, b) => ord(b) - ord(a) || b.data_ocorrencia.localeCompare(a.data_ocorrencia) || (a.natureza === 'Informativa' ? -1 : 1))[0] || null;
 }
 TELAS.estadios = main => {
-  const planos = todos('plano').sort((a, b) => anoPl(b).localeCompare(anoPl(a)) || nomePlano(a).localeCompare(nomePlano(b), 'pt-BR'));
-  if (!pega('plano', FES.plano)) FES.plano = pega('plano', FRC.plano) ? FRC.plano : planos[0] ? planos[0].id : '';
+  if (!pega('plano', FES.plano) && pega('plano', FRC.plano)) FES.plano = FRC.plano;
+  const { planos } = produtorPlano(FES);
   const pl = pega('plano', FES.plano), tps = pl ? talhoesPlano(pl.id) : [];
   const culturas = [...new Set(tps.map(x => x.cultura_id).filter(Boolean))].sort((a, b) => nomeItem(a).localeCompare(nomeItem(b), 'pt-BR'));
   if (!culturas.includes(FES.cultura)) FES.cultura = culturas.includes(FRC.cultura) ? FRC.cultura : culturas[0] || '';
@@ -2828,9 +2864,9 @@ TELAS.estadios = main => {
       <section class="card">${tabelaEstadios(tpsCult).replace('id="rc-vist">+ Registrar estágios (vistoria)', 'id="rc-vist">+ Registrar estágios de todos os talhões')}</section>`;
   }
   main.innerHTML = topo('Safra', 'Estágios') + `<section class="card filtros-reco"><div class="filtros-linha">
-    ${campo('Plano', `<select id="es-plano">${opts(planos.map(p => ({ v: p.id, t: nomePlano(p) })), FES.plano, planos.length ? null : '— nenhum plano —')}</select>`)}
+    ${htmlProdutorPlano(FES, 'es')}
     ${campo('Cultura', `<select id="es-cult">${opts(culturas.map(c => ({ v: c, t: nomeItem(c) })), FES.cultura, culturas.length ? null : '—')}</select>`)}</div></section>${corpo}`;
-  $('#es-plano').onchange = e => { FES.plano = e.target.value; FES.cultura = ''; rerender(); };
+  ligarProdutorPlano(FES, 'es', () => { FES.cultura = ''; });
   $('#es-cult').onchange = e => { FES.cultura = e.target.value; rerender(); };
   const bv = $('#rc-vist'); if (bv) bv.onclick = () => registrarVistoria(pl, tpsCult);
   // tocar (ou passar o mouse) numa linha realça o talhão, como em Vincular ocorrência
