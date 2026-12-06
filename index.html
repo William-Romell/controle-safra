@@ -327,7 +327,7 @@ div.col-titulo{cursor:default}
 button.col-titulo:hover b{color:var(--verde)}
 .col-cab{align-items:flex-start}
 .legenda span{background:none!important;border:0!important}
-/* estádio em destaque + DAP */
+/* estágio em destaque + DAP */
 .col-titulo .est{order:-1;font-family:var(--titulo);font-size:17px;font-weight:700;padding:4px 12px;margin:0 0 4px;background:var(--verde);color:#fff;border-radius:999px}
 .col-titulo b{font-size:16px}
 .col-titulo .dap{font-size:12.5px;font-weight:700;color:var(--tinta2);font-variant-numeric:tabular-nums}
@@ -411,7 +411,6 @@ table.t.plano .falta{font-size:12.5px;font-weight:600;color:#94650A}
   .cols.empilhado .itens{max-height:none} /* lista inteira, rolando a página */
   main:not([data-aberto="1"]) .cols.empilhado>.ficha{display:none} /* sem registro aberto: não mostra o quadro vazio */
   .alterna-filtros{margin:10px 14px}
-  nav.menu a[href="#painel"]{order:-5} nav.menu a[href="#recomendacoes"]{order:-4} nav.menu a[href="#estadios"]{order:-3} nav.menu a[href="#ocorrencias"]{order:-2} nav.menu a[href="#planos"]{order:-1}
 }
 .so-celular{display:none!important}
 .faixa-dev{background:var(--palha-claro);border:1px solid #EBD39B;color:#7A5200;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:8px;margin:-6px 0 14px}
@@ -427,6 +426,21 @@ table.t.plano .falta{font-size:12.5px;font-weight:600;color:#94650A}
 .est-card dd small{font-weight:400;color:var(--tinta2)}.est-card dd.atrasado{color:#B8650F}.est-card .btn{align-self:flex-start}
 @media (max-width:820px){.est-grade{grid-template-columns:1fr 1fr;gap:8px}.est-card{padding:10px}.est-atual{font-size:22px}.est-card dl{grid-template-columns:1fr 1fr}.est-card dl>div:last-child{grid-column:1/-1}}
 @media (max-width:380px){.est-grade{grid-template-columns:1fr}}
+.tile-ir{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}.tile-ir:hover{border-color:var(--verde)}.tile-ir:focus-visible{outline:2px solid var(--verde);outline-offset:2px}
+.faixa-var small{display:block;line-height:1.5}.faixa-var small b{font-size:13.5px}
+.vinc-lista{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto;margin-top:6px}
+.vinc{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--linha);border-radius:10px;padding:8px 10px;cursor:pointer;background:var(--sup)}
+.vinc.on{border-color:var(--verde);background:#EEF5EE}.vinc input{margin-top:3px}.vinc small{display:block;color:var(--tinta2);margin-top:2px;white-space:pre-wrap}
+textarea.cresce{overflow:hidden;resize:vertical;min-height:72px}
+.bl-tab{background:#F3F3F1;border:1px solid #E2E2DE;border-radius:12px;padding:4px 14px;margin:6px 0 4px}
+.bl-lin{display:grid;grid-template-columns:120px minmax(0,1fr) 64px;gap:12px;align-items:center;padding:10px;margin:2px -10px;border:1px solid transparent;border-radius:10px;cursor:pointer;transition:background-color .12s,border-color .12s}
+.bl-lin+.bl-lin{box-shadow:0 -3px 0 -2px #E2E2DE}.bl-lin:hover,.bl-lin.on{background:#EEF5EE;border-color:var(--verde);box-shadow:none}.bl-lin:hover+.bl-lin,.bl-lin.on+.bl-lin{box-shadow:none}
+.bl-tn{line-height:1.25}.bl-tn b{font-size:14px}.bl-tn small{display:block;color:var(--tinta2);font-size:12px}
+.bl-bs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bl{border:0;border-radius:7px;padding:5px 9px;line-height:1.2;text-align:center;min-width:56px;font:inherit;cursor:pointer}.bl b{font-size:13px;display:block}.bl small{display:block;font-size:11px}
+.bl.v{background:#3B8C3B;color:#fff}.bl.r{background:#EF9F27;color:#3D2200}.bl small{font-weight:600;opacity:.95}.bl:hover{filter:brightness(.96)}
+.bl-int{font-size:11px;color:var(--tinta2)}.bl-vi{font-size:12.5px;color:var(--tinta2);text-align:right}.bl-vi.atrasado{color:#B8650F;font-weight:600}
+@media (max-width:820px){.bl-tab{padding:2px 10px}.bl-lin{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}.bl-bs{grid-column:1/-1;grid-row:2}.bl{min-width:50px;padding:4px 7px}}
 </style></head>
 <body><div id="app"><nav class="menu"></nav><main></main></div>
 <div id="modal-fundo"><div id="modal"></div></div><div id="toast"></div>
@@ -435,7 +449,7 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
-const DBNOME = 'ControleSafra', VERSAO_APP = '2.4';
+const DBNOME = 'ControleSafra', VERSAO_APP = '3.2';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -588,15 +602,40 @@ function contaUsos(r) { // retorna [quantidade, texto]
   switch (r.lista) {
     case 'cultura': n = c('talhao_plano', p => p.cultura_id === id) + c('lista', v => v.lista === 'variedade' && v.cultura_id === id); txt = 'usos'; break;
     case 'variedade': n = c('talhao_plano', p => p.variedade_id === id); txt = 'talhões de plano'; break;
-    case 'unidade': n = c('variavel', v => v.unidade_id === id); txt = 'variáveis'; break;
+    case 'unidade': { const k = String(r.nome || '').toLowerCase().replace(/\s+/g, ''), chaveNome = t => String(t || '').toLowerCase().replace(/\s+/g, ''), dose = o => (o.produtos || []).some(x => chaveNome(x.unidade_dose || '') === k || chaveNome(doseDeUnidade((pegaMesmoApagado('produto', x.produto_id) || {}).unidade || '')) === k);
+      n = c('variavel', v => v.unidade_id === id) + c('produto', p => chaveNome(p.unidade || '') === k || chaveNome(doseDeUnidade(p.unidade || '')) === k) + c('ocorrencia', dose); txt = 'variáveis, produtos e recomendações'; break; }
     case 'fab_produto': n = c('produto', p => p.fabricante_id === id); txt = 'produtos'; break;
     case 'tipo_embalagem': n = todos('produto').reduce((s, p) => s + (p.embalagens || []).filter(e => e.tipo_id === id).length, 0); txt = 'embalagens'; break;
     case 'fab_maquina': n = c('maquina', m => m.fabricante_id === id); txt = 'máquinas'; break;
     case 'unidade_cap': n = c('maquina', m => m.unidade_cap_id === id); txt = 'máquinas'; break;
     case 'funcao': n = c('funcionario', f => f.funcao_id === id); txt = 'funcionários'; break;
   }
-  if (n === 1) txt = { 'planos': 'plano', 'usos': 'uso', 'talhões de plano': 'talhão de plano', 'variáveis': 'variável', 'produtos': 'produto', 'embalagens': 'embalagem', 'máquinas': 'máquina', 'funcionários': 'funcionário' }[txt] || txt;
+  if (n === 1) txt = { 'planos': 'plano', 'usos': 'uso', 'talhões de plano': 'talhão de plano', 'variáveis': 'variável', 'produtos': 'produto', 'embalagens': 'embalagem', 'máquinas': 'máquina', 'funcionários': 'funcionário', 'variáveis, produtos e recomendações': 'variável, produto ou recomendação' }[txt] || txt;
   return [n, txt];
+}
+// lista um a um os registros que usam a variável, com opção de abrir ou tirar a variável dali
+function listaUsosVariavel(id) {
+  const l = [], val = (v, x) => { const f = y => v.tipo === 'Número' ? fnum(y, 4) : v.tipo === 'Data' ? fdata(y) : String(y ?? ''); return x.valor === '' || x.valor == null ? '(sem valor)' : f(x.valor) + (x.valor2 !== '' && x.valor2 != null ? ' a ' + f(x.valor2) : ''); };
+  const v = pegaMesmoApagado('variavel', id);
+  todos('ocorrencia').forEach(o => (o.variaveis || []).forEach((x, i) => { if (x.variavel_id === id) l.push({ t: 'ocorrencia', id: o.id, i, quando: o.data_ocorrencia || '', txt: `Ocorrência Nº ${o.numero} · ${o.natureza} · ${fdata(o.data_ocorrencia)} · ${talhoesOcTxt(o)}`, valor: val(v, x) }); }));
+  todos('talhao_plano').forEach(tp => (tp.variaveis || []).forEach((x, i) => { if (x.variavel_id === id) { const pl = pegaMesmoApagado('plano', tp.plano_id); l.push({ t: 'talhao_plano', id: tp.id, i, plano: tp.plano_id, quando: '', txt: `Talhão ${nomeTalhao(tp.talhao_id)} · plano ${pl ? nomePlano(pl) : ''}`, valor: val(v, x) }); } }));
+  return l.sort((a, b) => (b.quando || '').localeCompare(a.quando || ''));
+}
+async function ondeVariavel(id) {
+  const v = pega('variavel', id); if (!v) return;
+  const l = listaUsosVariavel(id);
+  const corpo = l.length ? `<div class="nota">Para excluir a variável, tire-a de cada registro abaixo (ou inative-a, para guardar o histórico).</div><div class="vinc-lista">${l.map((u, k) => `<div class="vinc" style="align-items:center"><span style="flex:1"><b>${esc(u.txt)}</b><small>valor: ${esc(u.valor)}</small></span><button type="button" class="mini" data-uab="${k}">Abrir</button><button type="button" class="mini perigo" data-utir="${k}">Tirar daqui</button></div>`).join('')}</div>`
+    : '<div class="nota">Nenhum registro usa mais esta variável. Ela já pode ser excluída.</div>';
+  const r = await modal(`Onde "${v.nome}" é usada (${l.length})`, corpo, [{ txt: 'Fechar', val: false, cls: 'sec' }], { largo: true, onAbrir: m => {
+    $$('[data-uab]', m).forEach(b => b.onclick = () => modalResolver({ abrir: l[+b.dataset.uab] }));
+    $$('[data-utir]', m).forEach(b => b.onclick = () => modalResolver({ tirar: l[+b.dataset.utir] }));
+  } });
+  if (!r) return rerender();
+  if (r.abrir) { const u = r.abrir; return u.t === 'ocorrencia' ? ir('ocorrencias', u.id) : ir('planos', u.plano); }
+  if (r.tirar) { const u = r.tirar, reg = pega(u.t, u.id);
+    if (reg && await confirma('Tirar variável', `Tirar "${v.nome}" de: ${u.txt}? O valor registrado (${u.valor}) será perdido.`, 'Tirar', 1)) {
+      reg.variaveis = reg.variaveis.filter((x, i) => !(i === u.i && x.variavel_id === id)); await salvar(u.t, reg); toast('Variável tirada do registro.'); }
+    return ondeVariavel(id); }
 }
 function usosVariavel(id) {
   let n = 0;
@@ -713,8 +752,9 @@ function assinatura() {
 /* ========= LAYOUT E ROTAS ========= */
 const MENU = [
   { r: 'painel', t: 'Início' },
-  { g: 'Cadastros' }, { r: 'produtores', t: 'Produtores' }, { r: 'fazendas', t: 'Fazendas e talhões' }, { r: 'maquinas', t: 'Máquinas' }, { r: 'produtos', t: 'Produtos' }, { r: 'funcionarios', t: 'Funcionários' }, { r: 'listas', t: 'Listas de apoio' },
-  { g: 'Safra' }, { r: 'planos', t: 'Plano de safra' }, { r: 'recomendacoes', t: 'Recomendações' }, { r: 'estadios', t: 'Estádios' }, { r: 'ocorrencias', t: 'Ocorrências' },
+  { g: 'Cadastros' }, { r: 'produtores', t: 'Produtores' }, { r: 'fazendas', t: 'Fazendas e talhões' },
+  { g: 'Safra' }, { r: 'planos', t: 'Plano de safra' }, { r: 'ocorrencias', t: 'Ocorrências' }, { r: 'estadios', t: 'Estágios' }, { r: 'recomendacoes', t: 'Recomendações' },
+  { g: 'Apoio' }, { r: 'produtos', t: 'Produtos' }, { r: 'maquinas', t: 'Máquinas' }, { r: 'funcionarios', t: 'Funcionários' }, { r: 'listas', t: 'Listas de apoio' },
   { g: 'Sistema' }, { r: 'config', t: 'Configurações' },
 ];
 // ícones do menu (traço simples, 24x24)
@@ -800,11 +840,13 @@ window.addEventListener('beforeunload', e => { if (sujo) { e.preventDefault(); e
 function idInicial(lista, nome) { return ('ini-' + norm(lista + '-' + nome).replace(/[^a-z0-9]+/g, '-')).replace(/-+$/, '').slice(0, 64); }
 async function migrar() {
   const mud = [];
-  // estádio vegetativo × reprodutivo escrito no texto (ex.: "V7 x R1-") vira estadio_r
+  // alvo "Operação" passou a "Operacional"; consequência "S/ consequência" passou a "Não se aplica"
+  for (const o of MEM.ocorrencia.values()) { let m = false; if (o.alvo === 'Operação') { o.alvo = 'Operacional'; m = true; } if (o.consequencia === 'S/ consequência') { o.consequencia = 'Não se aplica'; m = true; } const imp = { 'Sem impacto': 'Não se aplica', 'Baixo impacto': 'Baixo', 'Alto impacto': 'Alto' }[o.impacto]; if (imp) { o.impacto = imp; m = true; } if (m) mud.push({ t: 'ocorrencia', obj: o }); }
+  // estágio vegetativo × reprodutivo escrito no texto (ex.: "V7 x R1-") vira estadio_r
   for (const o of MEM.ocorrencia.values()) { if (o.estadio_r || !/^V/.test(o.estadio || '')) continue;
-    const m = String(o.descricao || '').match(/(?:Estágio na visita|Vistoria de estádios em [^:]+):[^.]*?\bx\s*(R\d(?:\.\d)?)/i); if (m) { o.estadio_r = m[1].toUpperCase(); mud.push({ t: 'ocorrencia', obj: o }); } }
-  for (const o of MEM.ocorrencia.values()) { if (o.estadio_txt || !o.estadio) continue; // texto original do estádio (como foi anotado)
-    const m = String(o.descricao || '').match(/(?:Estágio na visita|Vistoria de estádios em [^:]+):\s*([^.]*?(?:R\d\.\d[^.]*?)?)\.(?:\s|$)/i); const lt = m && lerEstadio(m[1]);
+    const m = String(o.descricao || '').match(/(?:Estágio na visita|Vistoria de est[áa][dg]ios em [^:]+):[^.]*?\bx\s*(R\d(?:\.\d)?)/i); if (m) { o.estadio_r = m[1].toUpperCase(); mud.push({ t: 'ocorrencia', obj: o }); } }
+  for (const o of MEM.ocorrencia.values()) { if (o.estadio_txt || !o.estadio) continue; // texto original do estágio (como foi anotado)
+    const m = String(o.descricao || '').match(/(?:Estágio na visita|Vistoria de est[áa][dg]ios em [^:]+):\s*([^.]*?(?:R\d\.\d[^.]*?)?)\.(?:\s|$)/i); const lt = m && lerEstadio(m[1]);
     if (lt && lt.estadio === o.estadio) { o.estadio_txt = lt.estadio_txt; if (!o.estadio_r && lt.estadio_r) o.estadio_r = lt.estadio_r; mud.push({ t: 'ocorrencia', obj: o }); } }
   // referência a item inicial de lista (ini-...) que não existe neste aparelho: aponta para o item de mesmo nome (ex.: Soja cadastrada em versão antiga)
   { const porIni = {}; for (const x of MEM.lista.values()) if (!x.apagado) porIni[idInicial(x.lista, x.nome)] = porIni[idInicial(x.lista, x.nome)] || x.id;
@@ -843,6 +885,15 @@ async function migrar() {
     if (!todos('lista', r => r.lista === lista).length) nomes.forEach(nome => novas.push({ t: 'lista', obj: { id: idInicial(lista, nome), criado_em: agoraISO(), lista, nome, status: 'Ativo' } }));
   }
   if (novas.length) await salvarVarios(novas);
+  // uma lista só de unidades: garante as unidades de produto na lista Unidades (e junta itens de uma lista separada, se existir)
+  await garantirUnidadesUsadas();
+  if (!feitas.includes('unidades_produto_na_lista')) {
+    feitas.push('unidades_produto_na_lista'); const mud2 = [], tem = new Set(todos('lista', r => r.lista === 'unidade').map(r => chaveNome(r.nome)));
+    const nomes = ['L', 'kg', 'mL', 'g', 'sementes', ...todos('lista', r => r.lista === 'unidade_produto').map(r => r.nome), ...todos('produto').map(p => p.unidade)].filter(Boolean);
+    nomes.forEach(nome => { if (tem.has(chaveNome(nome))) return; tem.add(chaveNome(nome)); mud2.push({ t: 'lista', obj: { id: idInicial('unidade', nome), criado_em: agoraISO(), lista: 'unidade', nome, status: 'Ativo' } }); });
+    if (mud2.length) await salvarVarios(mud2);
+    for (const r of todos('lista', r => r.lista === 'unidade_produto')) await paraLixeira('lista', r.id);
+  }
   if (!feitas.includes('variavel')) {
     feitas.push('variavel');
     if (!todos('variavel').length) {
@@ -852,6 +903,20 @@ async function migrar() {
     }
   }
   if (feitas.length !== (CONFIG.listas_semeadas || []).length) { CONFIG.listas_semeadas = feitas; await salvarConfig(); }
+}
+// toda unidade usada no sistema (produtos, doses das recomendações e programas, variáveis) tem que estar no cadastro de Unidades:
+// se faltar, entra na lista; se estiver na lixeira, volta. Roda a cada abertura e depois de cada sincronização.
+async function garantirUnidadesUsadas() {
+  const k = t => String(t || '').toLowerCase().replace(/\s+/g, ''), usadas = new Map(), add = n => { if (n && !usadas.has(k(n))) usadas.set(k(n), n); };
+  todos('produto').forEach(p => { add(p.unidade); add(doseDeUnidade(p.unidade)); });
+  todos('ocorrencia').forEach(o => (o.produtos || []).forEach(x => add(x.unidade_dose)));
+  const tem = new Map(); for (const r of MEM.lista.values()) if (r.lista === 'unidade') { const c = k(r.nome); if (!tem.has(c) || !r.apagado) tem.set(c, r); }
+  const mud = [];
+  for (const [c, nome] of usadas) { const r = tem.get(c);
+    if (!r) mud.push({ t: 'lista', obj: { id: idInicial('unidade', nome), criado_em: agoraISO(), lista: 'unidade', nome, status: 'Ativo' } });
+    else if (r.apagado) { r.apagado = false; delete r.apagado_em; delete r.lote_lixeira; mud.push({ t: 'lista', obj: r }); } }
+  if (mud.length) await salvarVarios(mud);
+  return mud.length;
 }
 async function iniciar() {
   try { await abrirDB(); await carregarTudo(); await lerSync(); await limparLixeiraVelha(); }
@@ -1088,7 +1153,31 @@ TELAS.produtos = (main, p) => {
   $('#f-classe').onchange = e => { f.classe = e.target.value; rerender(); };
   if (r) ligarProduto(r);
 };
-function unidadesProduto(classeId) { return ehSemente(classeId) ? ['L', 'kg', 'sementes'] : ['L', 'kg']; }
+// unidades do produto: a mesma lista Unidades das Listas de apoio (usada também nas variáveis); "sementes" só para a classe Semente
+function unidadesProduto(classeId) {
+  let l = todos('lista', r => r.lista === 'unidade' && r.status !== 'Inativo').map(r => r.nome).filter(Boolean);
+  if (!l.length) l = ['L', 'kg', 'sementes'];
+  if (!ehSemente(classeId)) l = l.filter(n => n !== 'sementes');
+  const ordem = ['L', 'kg', 'mL', 'g', 'sementes'], pos = n => { const i = ordem.indexOf(n); return i < 0 ? 99 : i; };
+  return [...new Set(l)].sort((a, b) => pos(a) - pos(b) || a.localeCompare(b, 'pt-BR'));
+}
+// unidade da dose a partir da unidade do produto: "L" → "L/ha"; uma unidade que já traz "/" (ex.: "mL/100 kg sem.") fica como está
+function doseDeUnidade(un) { if (!un) return ''; const d = un === 'sementes' ? 'sementes/m' : /\//.test(un) ? un : un + '/ha'; return ((CONFIG && CONFIG.apelido_unidade) || {})[chaveUn(d)] || d; }
+const chaveUn = t => String(t || '').toLowerCase().replace(/\s+/g, '');
+// trocar o nome de uma unidade em Listas de apoio troca em todo o sistema: produtos, embalagens, doses das ocorrências
+// e a unidade da dose calculada (ex.: produto em L → dose em "Lt/ha" depois de renomear "L/ha" para "Lt/ha")
+async function renomearUnidade(antigo, novo) {
+  const ka = chaveUn(antigo), mud = [];
+  todos('produto').forEach(p => { let m = false;
+    if (chaveUn(p.unidade) === ka) { p.unidade = novo; m = true; }
+    (p.embalagens || []).forEach(e => { if (chaveUn(e.unidade) === ka) { e.unidade = novo; m = true; } });
+    if (m) mud.push({ t: 'produto', obj: p }); });
+  todos('ocorrencia').forEach(o => { let m = false; (o.produtos || []).forEach(x => { if (chaveUn(x.unidade_dose) === ka) { x.unidade_dose = novo; m = true; } }); if (m) mud.push({ t: 'ocorrencia', obj: o }); });
+  const ap = CONFIG.apelido_unidade = CONFIG.apelido_unidade || {};
+  Object.keys(ap).forEach(c => { if (chaveUn(ap[c]) === ka) ap[c] = novo; }); if (ka !== chaveUn(novo)) ap[ka] = novo; delete ap[chaveUn(novo)];
+  await salvarConfig(); if (mud.length) await salvarVarios(mud);
+  return mud.length;
+}
 function linhasEmbalagem(r) {
   const un = unidadesProduto(val('d-classe') || r.classe);
   return r._emb.map((e, i) => {
@@ -1103,7 +1192,7 @@ function fichaProduto(r) {
   const un = unidadesProduto(r.classe);
   return `<section class="card" data-form><div class="cab"><h2>${r.id ? esc(r.nome) : 'Novo produto'}</h2></div>
   <div class="grade">${campo('Nome comercial *', inp('d-nome', r.nome))}${campo('Classe *', `<select id="d-classe">${optsFixasComAntigo(CLASSES_PRODUTO, r.classe)}</select>`)}${campo('Fabricante', selLista('d-fab', 'fab_produto', r.fabricante_id))}
-  ${campo('Unidade de medida *', `<select id="d-un">${optsFixas(un, r.unidade, null)}</select>`)}${campo('Status *', `<select id="d-status">${optsFixas(['Ativo', 'Inativo'], r.status, null)}</select>`)}
+  ${campo('Unidade de medida *', `<select id="d-un">${optsFixas([...new Set([...un, r.unidade].filter(Boolean))], r.unidade, null)}</select>`)}${campo('Status *', `<select id="d-status">${optsFixas(['Ativo', 'Inativo'], r.status, null)}</select>`)}
   ${campo('Validade', `<input type="date" id="d-val" value="${esc(r.validade || '')}">`)}${campo('pH', inp('d-ph', fnum(r.ph, 2), 'inputmode="decimal"'))}</div>
   <div style="border-top:1px solid #EEF2EF;padding-top:12px;display:flex;flex-direction:column;gap:8px"><h3>Embalagens</h3>
   <table class="t" style="max-width:640px"><thead><tr><th>Tipo</th><th>Quantidade</th><th>Unidade</th><th></th></tr></thead><tbody id="d-embs">${linhasEmbalagem(r)}</tbody></table>
@@ -1311,7 +1400,7 @@ function telaItensLista(card, k) {
   <label class="chk"><input type="checkbox" id="l-inat" ${FL.inat ? 'checked' : ''}> Mostrar inativos</label></div>
   ${it.length ? `<table class="t"><thead><tr><th>Item</th>${L.pai ? '<th>Cultura</th>' : ''}<th>Uso</th><th>Ações</th></tr></thead><tbody>
   ${it.map(r => { const [n, t] = contaUsos(r); const ina = r.status === 'Inativo'; return `<tr><td style="${ina ? 'color:#8A9690' : ''}">${esc(r.nome)}${ina ? ' (inativo)' : ''}</td>${L.pai ? `<td>${esc(nomeItem(r.cultura_id))}</td>` : ''}<td class="muted">${n ? n + ' ' + t : 'não usado'}</td>
-   <td><button class="mini" data-ed="${r.id}">Editar</button> ${ina ? `<button class="mini" data-reat="${r.id}">Reativar</button>` : n ? `<button class="mini" data-inat="${r.id}">Inativar</button>` : `<button class="mini perigo" data-apg="${r.id}">Apagar</button>`}</td></tr>`; }).join('')}
+   <td><button class="mini" data-ed="${r.id}">Editar</button> ${ina ? `<button class="mini" data-reat="${r.id}">Reativar</button>` : n ? `<button class="mini" data-inat="${r.id}">Inativar</button>` : `<button class="mini perigo" data-apg="${r.id}">Excluir</button>`}</td></tr>`; }).join('')}
   </tbody></table>` : '<div class="vazio">Nenhum item.</div>'}
   <div class="nota" style="border-top:1px solid #EEF2EF;padding-top:10px">Ordem alfabética. Item em uso não pode ser apagado, só inativado: some das escolhas novas e continua nos registros antigos. Editar o nome corrige em todos os registros. Nomes repetidos na mesma lista não são aceitos.${k === 'ano' ? ' Formato: 2026/2027.' : ''}</div>`;
   const b = $('#l-busca'); b.oninput = () => { FL.busca = b.value; const pos = b.selectionStart; rerender(); const nb = $('#l-busca'); nb.focus(); nb.setSelectionRange(pos, pos); };
@@ -1321,7 +1410,7 @@ function telaItensLista(card, k) {
   $$('[data-ed]', card).forEach(x => x.onclick = () => editarItemLista(pega('lista', x.dataset.ed)));
   $$('[data-inat]', card).forEach(x => x.onclick = async () => { const r = pega('lista', x.dataset.inat); r.status = 'Inativo'; await salvar('lista', r); toast('Inativado: ' + r.nome); rerender(); });
   $$('[data-reat]', card).forEach(x => x.onclick = async () => { const r = pega('lista', x.dataset.reat); r.status = 'Ativo'; await salvar('lista', r); toast('Reativado: ' + r.nome); rerender(); });
-  $$('[data-apg]', card).forEach(x => x.onclick = async () => { const r = pega('lista', x.dataset.apg); if (contaUsos(r)[0]) return; if (await confirma('Apagar item', `Apagar "${r.nome}"?`, 'Apagar', 1)) { await paraLixeira('lista', r.id); rerender(); } });
+  $$('[data-apg]', card).forEach(x => x.onclick = async () => { const r = pega('lista', x.dataset.apg); if (contaUsos(r)[0]) return; if (await confirma('Excluir item', `Tem certeza que quer excluir "${r.nome}"?`, 'Excluir', 1)) { await paraLixeira('lista', r.id); rerender(); } });
 }
 async function editarItemLista(r) {
   const L = LISTAS[r.lista]; const [n, t] = contaUsos(r);
@@ -1334,8 +1423,10 @@ async function editarItemLista(r) {
     coletar: m => ({ nome: $('#m-nome', m).value.trim(), cultura_id: L.pai ? $('#m-pai', m).value : undefined })
   });
   if (!res) return;
-  r.nome = res.dados.nome; if (L.pai) r.cultura_id = res.dados.cultura_id;
-  await salvar('lista', r); toast('Item salvo.'); rerender();
+  const antigo = r.nome; r.nome = res.dados.nome; if (L.pai) r.cultura_id = res.dados.cultura_id;
+  await salvar('lista', r);
+  const k = r.lista === 'unidade' && antigo !== r.nome ? await renomearUnidade(antigo, r.nome) : 0;
+  toast(k ? `Item salvo e trocado em ${k} registro(s).` : 'Item salvo.'); rerender();
 }
 
 /* ================= CATÁLOGO DE VARIÁVEIS ================= */
@@ -1345,17 +1436,18 @@ function telaVariaveis(card) {
   <div class="linha"><input type="search" id="l-busca" placeholder="Buscar" value="${esc(FL.busca)}" style="width:240px"><label class="chk"><input type="checkbox" id="l-inat" ${FL.inat ? 'checked' : ''}> Mostrar inativas</label></div>
   ${it.length ? `<table class="t"><thead><tr><th>Variável</th><th>Tipo</th><th>Formato</th><th>Unidade / classes</th><th>Uso</th><th>Ações</th></tr></thead><tbody>
   ${it.map(v => { const n = usosVariavel(v.id); const ina = v.status === 'Inativo'; return `<tr><td style="${ina ? 'color:#8A9690' : ''}">${esc(v.nome)}${ina ? ' (inativa)' : ''}</td><td>${esc(v.tipo)}</td><td>${v.formato === 'Par' ? 'Par · ' + esc(v.rotulo) : 'Valor único'}</td>
-   <td>${v.tipo === 'Lista' ? esc((v.classes || []).join(', ')) : esc(nomeItem(v.unidade_id))}</td><td class="muted">${n ? n + ' registro(s)' : 'não usada'}</td>
-   <td><button class="mini" data-ved="${v.id}">Editar</button> ${ina ? `<button class="mini" data-vre="${v.id}">Reativar</button>` : n ? `<button class="mini" data-vin="${v.id}">Inativar</button>` : `<button class="mini perigo" data-vap="${v.id}">Apagar</button>`}</td></tr>`; }).join('')}
+   <td>${v.tipo === 'Lista' ? esc((v.classes || []).join(', ')) : esc(nomeItem(v.unidade_id))}</td><td class="muted">${n ? `<button class="link" data-vonde="${v.id}">${n} uso(s) · ver onde</button>` : 'não usada'}</td>
+   <td><button class="mini" data-ved="${v.id}">Editar</button> ${ina ? `<button class="mini" data-vre="${v.id}">Reativar</button>` : n ? `<button class="mini" data-vin="${v.id}">Inativar</button>` : `<button class="mini perigo" data-vap="${v.id}">Excluir</button>`}</td></tr>`; }).join('')}
   </tbody></table>` : '<div class="vazio">O catálogo começa vazio. As variáveis podem ser criadas aqui ou no momento de usar (no talhão do plano ou na ocorrência).</div>'}
   <div class="nota" style="border-top:1px solid #EEF2EF;padding-top:10px">Nome da variável é único. Formato Par (dois valores, ex.: Esperado / Obtido) só para Número e Data. Tipo Lista usa classes fixas.</div>`;
   const b = $('#l-busca'); b.oninput = () => { FL.busca = b.value; const pos = b.selectionStart; rerender(); const nb = $('#l-busca'); nb.focus(); nb.setSelectionRange(pos, pos); };
   $('#l-inat').onchange = e => { FL.inat = e.target.checked; rerender(); };
   $('#v-novo').onclick = async () => { if (await editarVariavel({ tipo: 'Número', formato: 'Valor único', status: 'Ativo' })) rerender(); };
   $$('[data-ved]', card).forEach(x => x.onclick = async () => { if (await editarVariavel(pega('variavel', x.dataset.ved))) rerender(); });
+  $$('[data-vonde]', card).forEach(x => x.onclick = () => ondeVariavel(x.dataset.vonde));
   $$('[data-vin]', card).forEach(x => x.onclick = async () => { const v = pega('variavel', x.dataset.vin); v.status = 'Inativo'; await salvar('variavel', v); rerender(); });
   $$('[data-vre]', card).forEach(x => x.onclick = async () => { const v = pega('variavel', x.dataset.vre); v.status = 'Ativo'; await salvar('variavel', v); rerender(); });
-  $$('[data-vap]', card).forEach(x => x.onclick = async () => { const v = pega('variavel', x.dataset.vap); if (await confirma('Apagar variável', `Apagar "${v.nome}"?`, 'Apagar', 1)) { await paraLixeira('variavel', v.id); rerender(); } });
+  $$('[data-vap]', card).forEach(x => x.onclick = async () => { const v = pega('variavel', x.dataset.vap); if (await confirma('Excluir variável', `Tem certeza que quer excluir a variável "${v.nome}"?`, 'Excluir', 1)) { await paraLixeira('variavel', v.id); rerender(); } });
 }
 async function editarVariavel(v) {
   const emUso = v.id ? usosVariavel(v.id) : 0;
@@ -1535,7 +1627,7 @@ async function limparOutrosProdutores(pac) {
   const lote = uuid(); for (const [t, l] of Object.entries(lista)) for (const r of l) await paraLixeira(t, r.id, lote);
   toast('Dados anteriores enviados para a lixeira.'); render();
 }
-// registros acrescentados depois a um pacote já carregado (ex.: vistorias de estádio): entram só os que faltam
+// registros acrescentados depois a um pacote já carregado (ex.: vistorias de estágio): entram só os que faltam
 async function acrescentarFaltantes(pac) {
   const igual = r => r._t === 'ocorrencia' && todos('ocorrencia', o => o.data_ocorrencia === r.data_ocorrencia && o.natureza === r.natureza && o.descricao === r.descricao).length; // mesmo registro com outro id (carga antiga)
   const falta = pac.dados.filter(r => (pac.acrescimos || []).includes(r.id) && TABELAS.includes(r._t) && !MEM[r._t].has(r.id) && !igual(r));
@@ -1848,15 +1940,30 @@ function relatorioTalhao(tp) {
 
 'use strict';
 const NATUREZAS = ['Recomendação', 'Informativa', 'Orientação'];
-const ALVOS = ['Lavoura', 'Clima', 'Operação', 'Produtor'];
+const ALVOS = ['Lavoura', 'Clima', 'Operacional', 'Produtor'];
 const ABRANG = ['Um talhão', 'Vários talhões', 'Fazenda inteira', 'Plano inteiro'];
-const GRAUS = ['Baixo', 'Médio', 'Alto'];
-const ACOES = ['Imediata', 'Muito urgente', 'Urgente', 'Pouco urgente', 'Não urgente'];
-const CONSEQ = ['Muito favorável', 'Favorável', 'Desprezível', 'Desfavorável', 'Grave', 'Severa', 'S/ consequência'];
+const NSA = 'Não se aplica', temValor = v => !!v && v !== NSA; // "Não se aplica" conta como vazio em textos e indicadores
+const GRAUS = [NSA, 'Baixo', 'Médio', 'Alto'];
+const ACOES = [NSA, 'Imediata', 'Muito urgente', 'Urgente', 'Pouco urgente', 'Não urgente'];
+const CONSEQ = [NSA, 'Muito favorável', 'Favorável', 'Desprezível', 'Desfavorável', 'Grave', 'Severa'];
 const ATEND = ['Atendida', 'Parcialmente atendida', 'Não atendida'];
 const PONTUAL = ['No prazo', 'Em atraso', 'Adiantada', 'Não se aplica'];
-const IMPACTO = ['Sem impacto', 'Baixo impacto', 'Alto impacto'];
-const FOC = { situacao: 'Aberta', natureza: '', produtor: '', busca: '' };
+const IMPACTO = ['Não se aplica', 'Baixo', 'Médio', 'Alto'];
+const FOC = { situacao: 'Aberta', natureza: '', produtor: '', busca: '', prazo: '', dePainel: false };
+const PRAZOS_OC = ['Atrasadas', 'Vencem em até 7 dias', 'Fechadas nos últimos 30 dias'];
+function filtraPrazo(o) {
+  const hoje = hojeISO();
+  if (FOC.prazo === 'Atrasadas') return atrasada(o);
+  if (FOC.prazo === 'Vencem em até 7 dias') return o.situacao === 'Aberta' && o.natureza !== 'Informativa' && o.data_ideal && o.data_ideal >= hoje && o.data_ideal <= addDias(hoje, 7);
+  if (FOC.prazo === 'Fechadas nos últimos 30 dias') return o.situacao === 'Fechada' && o.data_fechamento && o.data_fechamento >= addDias(hoje, -30);
+  return true;
+}
+// atalhos do Início: abre Ocorrências já filtrada (mantém os filtros escolhidos no Início)
+function irOcorrenciasPainel(qual) {
+  Object.assign(FOC, { natureza: FPN.natureza || '', produtor: FPN.produtor || '', busca: '', dePainel: !!(FPN.anosafra || FPN.fazenda),
+    situacao: qual === 'Abertas' || qual === 'Atrasadas' || qual === 'Vencem em até 7 dias' ? 'Aberta' : 'Fechada', prazo: qual === 'Abertas' ? '' : qual });
+  ED = null; ir('ocorrencias');
+}
 let NOVA_OC = null, ED = null; // ED = cópia em edição da ocorrência
 let FECH_ABERTO = null, EDIT_AB = null; // EDIT_AB: id da ocorrência com a abertura em edição // id da ocorrência aberta cujo bloco de fechamento está à mostra
 function mostraFechamento(o) { return o.situacao === 'Fechada' || FECH_ABERTO === o.id || !!(o.data_real || o.atendimento || o.pontualidade || o.impacto || o.obs_fechamento); }
@@ -1867,7 +1974,7 @@ function produtorOc(o) { const pl = pegaMesmoApagado('plano', o.plano_id); retur
 function talhoesOcTexto(o) {
   return (o.talhoes || []).map(id => { const tp = pegaMesmoApagado('talhao_plano', id); return tp ? `${nomeTalhao(tp.talhao_id)} (${farea(tp.area_plantada)} ha)` : ''; }).filter(Boolean).join(', ');
 }
-function unidadeDose(prod) { if (!prod) return ''; return prod.unidade === 'sementes' ? 'sementes/m' : prod.unidade + '/ha'; }
+function unidadeDose(prod) { if (!prod) return ''; return doseDeUnidade(prod.unidade); }
 function proximoNumero() { const mx = Math.max(0, CONFIG.seq_ocorrencia || 0, ...todos('ocorrencia').map(o => o.numero || 0), ...[...MEM.ocorrencia.values()].map(o => o.numero || 0)); return mx + 1; }
 
 TELAS.ocorrencias = (main, p) => {
@@ -1880,23 +1987,26 @@ TELAS.ocorrencias = (main, p) => {
   } else if (sel) {
     const o = pega('ocorrencia', sel); if (o && (!ED || ED.id !== o.id)) { ED = JSON.parse(JSON.stringify(o)); EDIT_AB = null; FECH_ABERTO = null; } if (!o) ED = null;
   } else ED = null;
-  const lst = todos('ocorrencia', o => (!FOC.situacao || o.situacao === FOC.situacao) && (!FOC.natureza || o.natureza === FOC.natureza) && (!FOC.produtor || produtorOc(o) === FOC.produtor) && (!FOC.busca || norm(o.descricao + ' ' + o.numero + ' ' + talhoesOcTexto(o)).includes(norm(FOC.busca))))
+  const lst = todos('ocorrencia', o => (!FOC.situacao || o.situacao === FOC.situacao) && filtraPrazo(o) && (!FOC.dePainel || filtraPainel(o)) && (!FOC.natureza || o.natureza === FOC.natureza) && (!FOC.produtor || produtorOc(o) === FOC.produtor) && (!FOC.busca || norm(o.descricao + ' ' + o.numero + ' ' + talhoesOcTexto(o)).includes(norm(FOC.busca))))
     .sort((a, b) => (b.data_ocorrencia || '').localeCompare(a.data_ocorrencia || '') || b.numero - a.numero);
   main.innerHTML = topo('Safra', 'Ocorrências', `<button class="btn" id="o-nova">+ Nova ocorrência</button>`) +
     `<div class="cols empilhado"><section class="lista"><div class="filtros">
     <div class="grade g2">${campo('Situação', `<select id="fo-sit">${optsFixas(['Aberta', 'Fechada'], FOC.situacao, 'Todas')}</select>`)}${campo('Natureza', `<select id="fo-nat">${optsFixas(NATUREZAS, FOC.natureza, 'Todas')}</select>`)}</div>
+    ${campo('Prazo', `<select id="fo-prazo">${optsFixas(PRAZOS_OC, FOC.prazo, 'Todos')}</select>`)}
     ${campo('Produtor', `<select id="fo-prod">${optsProdutores(FOC.produtor, 'Todos', false)}</select>`)}${campo('Buscar', `<input id="f-busca" type="search" placeholder="Nº, descrição ou talhão" value="${esc(FOC.busca)}">`)}</div>
-    <div class="itens"><div class="itens-cab">${lst.length} ocorrência(s)${FOC.situacao ? ' ' + FOC.situacao.toLowerCase() + (lst.length === 1 ? '' : 's') : ''}</div>${lst.map(o => `<button class="item ${ED && o.id === ED.id ? 'on' : ''}" onclick="ir('ocorrencias','${o.id}')"><b>Nº ${o.numero} · ${esc(o.natureza)}</b> ${badgeStatus(o.situacao)} ${atrasada(o) ? `<span class="badge b-verm">${diasAtraso(o)} d atraso</span>` : ''}<br><small>${fdata(o.data_ocorrencia)} · ${esc(talhoesOcTxt(o))}${estTxt(o) ? ' · <b>' + esc(estTxt(o)) + '</b>' : ''}</small><br><small>${esc(nomeProdutor(produtorOc(o)))} · ${esc(o.alvo)}${(o.produtos || []).length ? ` · ${o.produtos.length} produto(s)` : ''}</small></button>`).join('') || '<div class="vazio">Nenhuma ocorrência com estes filtros.</div>'}</div>
+    <div class="itens"><div class="itens-cab">${lst.length} ocorrência(s)${FOC.prazo ? ' · ' + FOC.prazo.toLowerCase() : FOC.situacao ? ' ' + FOC.situacao.toLowerCase() + (lst.length === 1 ? '' : 's') : ''}${FOC.dePainel ? ' · com os filtros do Início' : ''}${FOC.prazo || FOC.dePainel ? ' <button type="button" class="link" id="fo-limpa">mostrar todas as abertas</button>' : ''}</div>${lst.map(o => `<button class="item ${ED && o.id === ED.id ? 'on' : ''}" onclick="ir('ocorrencias','${o.id}')"><b>Nº ${o.numero} · ${esc(o.natureza)}</b> ${badgeStatus(o.situacao)} ${atrasada(o) ? `<span class="badge b-verm">${diasAtraso(o)} d atraso</span>` : ''}<br><small>${fdata(o.data_ocorrencia)} · ${esc(talhoesOcTxt(o))}${estTxt(o) ? ' · <b>' + esc(estTxt(o)) + '</b>' : ''}</small><br><small>${esc(nomeProdutor(produtorOc(o)))} · ${esc(o.alvo)}${(o.produtos || []).length ? ` · ${o.produtos.length} produto(s)` : ''}</small></button>`).join('') || '<div class="vazio">Nenhuma ocorrência com estes filtros.</div>'}</div>
     </section><div class="ficha">${ED ? fichaOcorrencia() : '<div class="card vazio">Escolha uma ocorrência na lista ou clique em "+ Nova ocorrência".</div>'}</div></div>`;
   $('#o-nova').onclick = () => { ED = null; NOVA_OC = null; ir('ocorrencias', 'nova'); };
-  $('#fo-sit').onchange = e => { FOC.situacao = e.target.value; rerender(); };
+  $('#fo-sit').onchange = e => { FOC.situacao = e.target.value; if (FOC.prazo && FOC.situacao) FOC.prazo = ''; rerender(); };
+  $('#fo-prazo').onchange = e => { FOC.prazo = e.target.value; if (FOC.prazo) FOC.situacao = FOC.prazo.startsWith('Fechadas') ? 'Fechada' : 'Aberta'; rerender(); };
+  const lp = $('#fo-limpa'); if (lp) lp.onclick = () => { Object.assign(FOC, { situacao: 'Aberta', prazo: '', dePainel: false, natureza: '', produtor: '', busca: '' }); rerender(); };
   $('#fo-nat').onchange = e => { FOC.natureza = e.target.value; rerender(); };
   $('#fo-prod').onchange = e => { FOC.produtor = e.target.value; rerender(); };
   const b = $('#f-busca'); b.oninput = () => { FOC.busca = b.value; const pos = b.selectionStart; rerender(); const nb = $('#f-busca'); nb.focus(); nb.setSelectionRange(pos, pos); };
   if (ED) ligarOcorrencia();
 };
-function optsPlanos(sel) {
-  const a = todos('plano').sort((x, y) => anoPl(y).localeCompare(anoPl(x)) || nomePlano(x).localeCompare(nomePlano(y), 'pt-BR')).map(p => ({ v: p.id, t: nomePlano(p) }));
+function optsPlanos(sel, produtor) {
+  const a = todos('plano', p => !produtor || p.produtor_id === produtor).sort((x, y) => anoPl(y).localeCompare(anoPl(x)) || nomePlano(x).localeCompare(nomePlano(y), 'pt-BR')).map(p => ({ v: p.id, t: nomePlano(p) }));
   return opts(a, sel);
 }
 function htmlTalhoesOc() {
@@ -1950,21 +2060,23 @@ function fichaOcorrencia() {
   const maqs = pl ? todos('maquina', m => m.produtor_id === pl.produtor_id && (m.status !== 'Inativo' || o.maquinas.includes(m.id))).sort((a, b) => String(a.modelo).localeCompare(String(b.modelo), 'pt-BR')) : [];
   const funs = pl ? todos('funcionario', f => f.produtor_id === pl.produtor_id && (f.status !== 'Inativo' || o.funcionarios.includes(f.id))).sort(porNome) : [];
   const cab = `<div class="cab"><h2>${nova ? 'Nova ocorrência' : `Ocorrência nº ${o.numero}`} ${nova ? '' : badgeStatus(o.situacao)} ${atrasada(o) ? `<span class="badge b-verm">${diasAtraso(o)} dia(s) de atraso</span>` : ''}</h2></div>`;
+  const prodSel = o._produtor !== undefined ? o._produtor : (pl ? pl.produtor_id : '');
   const blocoAb = edAb ? `<div class="bloco" id="oc-bloco-ab"><div class="tit"><span class="n">1</span>Abertura${nova ? '' : '<button type="button" class="mini" id="oc-recolher-ab" style="margin-left:12px">Ver resumo</button>'}</div>
-  <div class="grade">${campo('Plano *', `<select id="oc-plano" ${nova ? '' : 'disabled'}>${optsPlanos(o.plano_id)}</select>`)}${campo('Natureza *', `<select id="oc-nat">${optsFixas(NATUREZAS, o.natureza)}</select>`)}${campo('Alvo *', `<select id="oc-alvo">${optsFixas(ALVOS, o.alvo)}</select>`)}
-  ${campo('Abrangência *', `<select id="oc-abr">${optsFixas(ABRANG, o.abrangencia)}</select>`)}${campo('Data da ocorrência *', `<input type="date" id="oc-data" value="${esc(o.data_ocorrencia)}">`)}
-  <div class="campo" id="oc-ideal-c" style="${info ? 'display:none' : ''}"><label>Data ideal de conclusão *</label><input type="date" id="oc-ideal" value="${esc(o.data_ideal)}"></div>
-  <div class="campo"><label>Estádio como você anota (opcional)</label><input id="oc-esttxt" value="${esc(o.estadio_txt || '')}" placeholder="ex.: V6/V7 x R1-"></div>
-  <div class="campo" id="oc-est-c"><label>Estádio da cultura${o.natureza === 'Recomendação' ? ' *' : ' (opcional)'}</label><select id="oc-est">${optsFixasComAntigo(estadiosOc(o), o.estadio)}</select></div>
-  ${estadiosOc(o).some(e => /^R\d/.test(e)) ? `<div class="campo" id="oc-estr-c"><label>Reprodutivo ao mesmo tempo (opcional)</label><select id="oc-estr">${optsFixasComAntigo(estadiosOc(o).filter(e => /^R\d/.test(e)), o.estadio_r || '', '— só vegetativo —')}</select></div>` : ''}
-  ${campo('Grau', `<select id="oc-grau">${optsFixas(GRAUS, o.grau)}</select>`)}${campo('Ação', `<select id="oc-acao">${optsFixas(ACOES, o.acao)}</select>`)}${campo('Consequência', `<select id="oc-cons">${optsFixas(CONSEQ, o.consequencia)}</select>`)}
-  ${campo('Ocorrência relacionada', `<select id="oc-rel">${opts(rel, o.relacionada_id, '— nenhuma —')}</select>`, 'dupla')}</div>
+  <div class="grade">${campo('Produtor *', `<select id="oc-prod" ${nova ? '' : 'disabled'}>${optsProdutores(prodSel, '— escolha —', false)}</select>`)}
+  ${campo('Plano *', `<select id="oc-plano" ${nova && prodSel ? '' : 'disabled'}>${prodSel ? optsPlanos(o.plano_id, prodSel) : '<option value="">— escolha o produtor primeiro —</option>'}</select>`)}
+  ${campo('Abrangência *', `<select id="oc-abr">${optsFixas(ABRANG, o.abrangencia)}</select>`)}</div>
   <div id="oc-tals">${htmlTalhoesOc()}</div>
-  ${campo('Descrição *', `<textarea id="oc-desc" rows="3">${esc(o.descricao)}</textarea>`, 'larg')}
+  <div class="grade">${campo('Natureza *', `<select id="oc-nat">${optsFixas(NATUREZAS, o.natureza)}</select>`)}${campo('Alvo *', `<select id="oc-alvo">${optsFixas(ALVOS, o.alvo)}</select>`)}
+  ${campo('Grau', `<select id="oc-grau">${optsFixas(GRAUS, o.grau || NSA, null)}</select>`)}${campo('Ação', `<select id="oc-acao">${optsFixas(ACOES, o.acao || NSA, null)}</select>`)}${campo('Consequência', `<select id="oc-cons">${optsFixas(CONSEQ, o.consequencia || NSA, null)}</select>`)}</div>
+  ${campo('Descrição *', `<textarea id="oc-desc" class="cresce" rows="3">${esc(o.descricao)}</textarea>`, 'larg')}
+  <div class="grade">${campo('Data da ocorrência *', `<input type="date" id="oc-data" value="${esc(o.data_ocorrencia)}">`)}
+  <div class="campo" id="oc-ideal-c" style="${info ? 'display:none' : ''}"><label>Data de conclusão (opcional)</label><input type="date" id="oc-ideal" value="${esc(o.data_ideal)}"></div>
+  </div>
   ${info ? '' : `<h3>Produtos recomendados${o.natureza === 'Orientação' ? ' <small class="muted">(opcional)</small>' : ''}</h3><table class="t" style="max-width:720px"><thead><tr><th>Produto</th><th>Dose recomendada</th><th>Unidade</th><th></th></tr></thead><tbody id="oc-prods">${linhasProdutosOc(fech)}</tbody></table>
   ${fech ? '' : `<div class="linha"><button type="button" class="mini" id="oc-addprod">+ Adicionar produto</button>${o.plano_id && aplicacoesPlanejadas(o.plano_id, o.talhoes).length ? '<button type="button" class="mini" id="oc-importar">Importar do programa planejado</button>' : ''}</div><div class="nota">Produto não está cadastrado? Na lista do produto, escolha a última opção: <b>+ Cadastrar produto novo…</b></div>`}`}
   <h3>Variáveis</h3><div id="oc-vars">${htmlVariaveis(o.variaveis, 'oc')}</div><div><button type="button" class="mini" id="oc-addvar">+ Adicionar variável</button></div></div>` : resumoAberturaOc(o);
-  const blocoFech = !vfech ? '' : `<div class="bloco" id="oc-bloco-fech"><div class="tit"><span class="n">2</span>Fechamento</div>
+  const blocoVinc = edAb ? blocoVincularOc(o) : '';
+  const blocoFech = !vfech ? '' : `<div class="bloco" id="oc-bloco-fech"><div class="tit"><span class="n">${edAb ? 3 : 2}</span>Fechamento</div>
   <div class="grade">${info ? '' : campo('Data real da realização', `<input type="date" id="oc-real" value="${esc(o.data_real || '')}">`) + campo('Atendimento', `<select id="oc-atend">${optsFixas(ATEND, o.atendimento)}</select>`) + campo('Pontualidade', `<select id="oc-pont">${optsFixas(PONTUAL, o.pontualidade)}</select>`)}
   ${campo('Impacto', `<select id="oc-imp">${optsFixas(IMPACTO, o.impacto)}</select>`)}${campo('Data do fechamento', `<input type="date" id="oc-dfech" value="${esc(o.data_fechamento || hojeISO())}">`)}</div>
   ${!info && o.produtos.length ? `<h3>Dose aplicada</h3><table class="t" style="max-width:600px"><thead><tr><th>Produto</th><th>Dose recomendada</th><th>Dose aplicada</th><th>Unidade</th></tr></thead><tbody>${o.produtos.map((x, i) => { const pr = pegaMesmoApagado('produto', x.produto_id); return `<tr><td>${esc(pr ? pr.nome : '')}</td><td>${fdose(x.dose_rec)}</td><td><input data-ocpa="${i}" value="${esc(fdose(x.dose_apl))}" inputmode="decimal" style="width:110px"></td><td>${esc(x.unidade_dose || unidadeDose(pr))}</td></tr>`; }).join('')}</tbody></table>` : ''}
@@ -1974,8 +2086,29 @@ function fichaOcorrencia() {
   <div class="nota">${info ? 'Informativa: no fechamento só o Impacto é pedido.' : 'Para fechar: Atendimento, Pontualidade e Impacto.'} A data do fechamento é a data em que a mensagem é enviada ao produtor. A ocorrência fechada continua editável e pode ser reaberta.</div>
 </div>`;
   const barra = nova ? '<button class="btn" id="oc-salvar">Abrir ocorrência</button><button class="btn sec" id="oc-canc">Cancelar</button>'
-    : `<button class="btn" id="oc-salvar">Salvar</button>${fech ? '<button class="btn sec" id="oc-reabrir">Reabrir ocorrência</button>' : vfech ? '<button class="btn verm" id="oc-fechar">Fechar</button>' : '<button class="btn verm" id="oc-iniciar-fech">Fechar ocorrência</button>'}<button class="btn sec" id="oc-msg1">Copiar mensagem de abertura</button>${vfech ? '<button class="btn sec" id="oc-msg2">Copiar mensagem de fechamento</button>' : ''}<button class="btn perigo" id="oc-apg">Apagar</button>`;
-  return `<section class="card" data-form>${cab}${blocoAb}${blocoFech}<div class="linha barra-oc">${barra}</div></section>`;
+    : `<button class="btn" id="oc-salvar">Salvar</button>${edAb ? '' : '<button class="btn sec" id="oc-editar-ab">Editar</button>'}${fech ? '<button class="btn sec" id="oc-reabrir">Reabrir</button>' : vfech ? '<button class="btn verm" id="oc-fechar">Fechar</button>' : '<button class="btn verm" id="oc-iniciar-fech">Fechar</button>'}<button class="btn perigo" id="oc-apg">Excluir</button><button class="btn sec" id="oc-msg1">Copiar mensagem de abertura</button>${vfech ? '<button class="btn sec" id="oc-msg2">Copiar mensagem de fechamento</button>' : ''}`;
+  return `<section class="card" data-form>${cab}${blocoAb}${blocoVinc}${blocoFech}<div class="linha barra-oc">${barra}</div></section>`;
+}
+// estágio da ocorrência nova: o último registrado (vistoria ou outra ocorrência) até a data, nos talhões da abrangência
+function estagioDaVistoria(o) {
+  const ord = x => Math.max(ordemEstadio(x.estadio), x.estadio_r ? ordemEstadio(x.estadio_r) : -1) * 1000 + ordemEstadio(x.estadio);
+  const c = todos('ocorrencia', x => x.estadio && x.data_ocorrencia && x.data_ocorrencia <= o.data_ocorrencia && (x.talhoes || []).some(t => (o.talhoes || []).includes(t)))
+    .sort((a, b) => b.data_ocorrencia.localeCompare(a.data_ocorrencia) || ord(b) - ord(a))[0];
+  if (c) Object.assign(o, { estadio: c.estadio, estadio_r: c.estadio_r || '', estadio_txt: c.estadio_txt || '' });
+}
+// 2 - Vincular ocorrência: escolhe a natureza e vê as ocorrências do mesmo plano com a descrição
+function blocoVincularOc(o) {
+  if (!o.plano_id) return `<div class="bloco" id="oc-bloco-vinc"><div class="tit"><span class="n">2</span>Vincular ocorrência <small class="muted">(opcional)</small></div><div class="nota">Escolha o plano na abertura para ver as ocorrências.</div></div>`;
+  const nat = o._relNat !== undefined ? o._relNat : (o.relacionada_id ? ((pegaMesmoApagado('ocorrencia', o.relacionada_id) || {}).natureza || '') : '');
+  const lst = todos('ocorrencia', x => x.plano_id === o.plano_id && x.id !== o.id && (!nat || x.natureza === nat)).sort((a, b) => (b.data_ocorrencia || '').localeCompare(a.data_ocorrencia || '') || b.numero - a.numero);
+  const sel = o.relacionada_id ? pegaMesmoApagado('ocorrencia', o.relacionada_id) : null;
+  const linha = x => `<label class="vinc ${x.id === o.relacionada_id ? 'on' : ''}"><input type="radio" name="oc-rel" value="${x.id}" ${x.id === o.relacionada_id ? 'checked' : ''}>
+    <span><b>Nº ${x.numero}</b> · ${esc(x.natureza)} · ${fdata(x.data_ocorrencia)} · ${esc(talhoesOcTxt(x))} ${badgeStatus(x.situacao)}<small>${esc(x.descricao || '(sem descrição)')}</small></span></label>`;
+  return `<div class="bloco" id="oc-bloco-vinc"><div class="tit"><span class="n">2</span>Vincular ocorrência <small class="muted">(opcional)</small></div>
+  <div class="grade">${campo('Natureza da ocorrência a vincular', `<select id="oc-relnat">${optsFixas(NATUREZAS, nat, 'Todas')}</select>`)}</div>
+  ${sel ? `<div class="nota">Vinculada a: <b>Nº ${sel.numero}</b> · ${esc(sel.natureza)} · ${fdata(sel.data_ocorrencia)}</div>` : ''}
+  <div class="vinc-lista"><label class="vinc ${!o.relacionada_id ? 'on' : ''}"><input type="radio" name="oc-rel" value="" ${!o.relacionada_id ? 'checked' : ''}><span><b>Nenhuma</b></span></label>
+  ${lst.map(linha).join('') || '<div class="nota">Nenhuma ocorrência desta natureza no plano.</div>'}</div></div>`;
 }
 // resumo da abertura (ocorrência já aberta): só leitura, com botão para editar
 function resumoAberturaOc(o) {
@@ -1987,15 +2120,16 @@ function resumoAberturaOc(o) {
   const prods = (o.produtos || []).map(x => { const pr = pegaMesmoApagado('produto', x.produto_id); return pr ? `${esc(pr.nome)} · ${fdose(x.dose_rec) || '—'} ${esc(x.unidade_dose || unidadeDose(pr))}` : ''; }).filter(Boolean).join('<br>');
   const vars = (o.variaveis || []).map(x => { const v = pegaMesmoApagado('variavel', x.variavel_id); if (!v) return ''; const f = y => v.tipo === 'Número' ? fnum(y, 4) : v.tipo === 'Data' ? fdata(y) : esc(y ?? ''); return `${esc(v.nome)}: ${f(x.valor)}${x.valor2 !== '' && x.valor2 != null ? ' a ' + f(x.valor2) : ''}${v.tipo === 'Número' && v.unidade_id ? ' ' + esc(nomeItem(v.unidade_id)) : ''}`; }).filter(Boolean).join('<br>');
   const rel = o.relacionada_id ? pegaMesmoApagado('ocorrencia', o.relacionada_id) : null;
-  const extra = [o.grau && 'Grau ' + o.grau, o.acao, o.consequencia].filter(Boolean).map(esc).join(' · ');
-  return `<div class="bloco" id="oc-resumo-ab"><div class="tit"><span class="n">1</span>Abertura<button type="button" class="mini" id="oc-editar-ab" style="margin-left:12px">Editar abertura</button></div>
-  <dl class="oc-res">${it('Plano', pl ? esc(nomePlano(pl)) : '')}${it('Natureza e alvo', `${esc(o.natureza)} · ${esc(o.alvo)}`)}${it('Data da ocorrência', fdata(o.data_ocorrencia))}${it('Data ideal de conclusão', o.data_ideal ? fdata(o.data_ideal) : '')}${it('Estádio', esc(estTxt(o)))}${it('Grau, ação e consequência', extra)}${it('Talhões', tal, 1)}${it('Descrição', `<span style="white-space:pre-wrap">${esc(o.descricao)}</span>`, 1)}${it('Produtos recomendados', prods, 1)}${it('Variáveis', vars, 1)}${it('Ocorrência relacionada', rel ? `Nº ${rel.numero} · ${esc(rel.natureza)}` : '', 1)}</dl></div>`;
+  const extra = [temValor(o.grau) && 'Grau ' + o.grau, temValor(o.acao) && o.acao, temValor(o.consequencia) && o.consequencia].filter(Boolean).map(esc).join(' · ');
+  return `<div class="bloco" id="oc-resumo-ab"><div class="tit"><span class="n">1</span>Abertura</div>
+  <dl class="oc-res">${it('Plano', pl ? esc(nomePlano(pl)) : '')}${it('Natureza e alvo', `${esc(o.natureza)} · ${esc(o.alvo)}`)}${it('Data da ocorrência', fdata(o.data_ocorrencia))}${it('Data ideal de conclusão', o.data_ideal ? fdata(o.data_ideal) : '')}${it('Estágio', esc(estTxt(o)))}${it('Grau, ação e consequência', extra)}${it('Talhões', tal, 1)}${it('Descrição', `<span style="white-space:pre-wrap">${esc(o.descricao)}</span>`, 1)}${it('Produtos recomendados', prods, 1)}${it('Variáveis', vars, 1)}${it('Ocorrência relacionada', rel ? `Nº ${rel.numero} · ${esc(rel.natureza)}` : '', 1)}</dl></div>`;
 }
 function lerFormOc() {
   const o = ED, g = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
   const set = (k, id) => { const v = g(id); if (v !== undefined) o[k] = v.trim ? v.trim() : v; };
   set('plano_id', 'oc-plano'); set('natureza', 'oc-nat'); set('alvo', 'oc-alvo'); set('abrangencia', 'oc-abr'); set('data_ocorrencia', 'oc-data'); set('data_ideal', 'oc-ideal');
-  set('estadio', 'oc-est'); set('grau', 'oc-grau'); set('acao', 'oc-acao'); set('consequencia', 'oc-cons'); set('relacionada_id', 'oc-rel'); set('descricao', 'oc-desc');
+  set('estadio', 'oc-est'); set('grau', 'oc-grau'); set('acao', 'oc-acao'); set('consequencia', 'oc-cons'); set('descricao', 'oc-desc');
+  { const r = document.querySelector('input[name="oc-rel"]:checked'); if (r) o.relacionada_id = r.value; }
   set('data_real', 'oc-real'); set('atendimento', 'oc-atend'); set('pontualidade', 'oc-pont'); set('impacto', 'oc-imp'); set('data_fechamento', 'oc-dfech'); set('obs_fechamento', 'oc-obsf');
   if ($('#oc-bloco-ab')) { lerTalhoesOc(); lerProdutosOc(); lerVariaveis(o.variaveis, 'oc'); }
   $$('[data-ocpa]').forEach(el => o.produtos[+el.dataset.ocpa].dose_apl = r3(pnum(el.value)));
@@ -2009,8 +2143,7 @@ function validarAbertura(o) {
   if (!o.plano_id) return 'Escolha o plano.'; if (!o.natureza) return 'Escolha a natureza.'; if (!o.alvo) return 'Escolha o alvo.';
   if (!o.abrangencia) return 'Escolha a abrangência.'; if (!o.talhoes.length) return 'Escolha o(s) talhão(ões).';
   if (!o.data_ocorrencia) return 'Informe a data da ocorrência.';
-  if (o.natureza !== 'Informativa') { if (!o.data_ideal) return 'Informe a data ideal de conclusão.'; if (o.data_ideal < o.data_ocorrencia) return 'A data ideal de conclusão não pode ser antes da data da ocorrência.'; }
-  if (o.natureza === 'Recomendação' && !o.estadio) return 'Informe o estádio da cultura (obrigatório na recomendação).';
+  if (o.natureza !== 'Informativa' && o.data_ideal && o.data_ideal < o.data_ocorrencia) return 'A data de conclusão não pode ser antes da data da ocorrência.';
   if (!o.descricao) return 'Descreva a ocorrência.';
   for (const x of o.produtos) { if (!x.produto_id) return 'Escolha o produto em todas as linhas.'; if (Number.isNaN(x.dose_rec) || Number.isNaN(x.dose_apl)) return 'Dose inválida.'; }
   if (new Set(o.produtos.map(x => x.produto_id)).size !== o.produtos.length) return 'Há produto repetido.';
@@ -2027,7 +2160,8 @@ let gravandoOc = false;
 async function gravarOc(reabrirTalhoes) {
   if (gravandoOc) return null; gravandoOc = true;
   try {
-  const o = ED; const nova = !o.id; delete o._novaToken; if (o.situacao === 'Aberta') o.data_fechamento = '';
+  const o = ED; const nova = !o.id; delete o._novaToken; delete o._produtor; delete o._relNat;
+  if (nova && !o.estadio) estagioDaVistoria(o); if (o.situacao === 'Aberta') o.data_fechamento = '';
   if (nova) { o.numero = proximoNumero(); CONFIG.seq_ocorrencia = o.numero; await salvarConfig(); }
   const obj = JSON.parse(JSON.stringify(o)); if (!nova) Object.assign(MEM.ocorrencia.get(o.id) || {}, obj);
   const r = await salvar('ocorrencia', nova ? obj : MEM.ocorrencia.get(o.id));
@@ -2039,7 +2173,13 @@ async function gravarOc(reabrirTalhoes) {
 function ligarOcorrencia() {
   const o = ED;
   const refaz = () => { lerFormOc(); rerender(); };
-  ['oc-plano', 'oc-nat', 'oc-abr'].forEach(id => { const el = $('#' + id); if (el) el.onchange = () => { if (id === 'oc-plano') { lerFormOc(); o.talhoes = []; o.relacionada_id = ''; o.maquinas = []; o.funcionarios = []; rerender(); } else refaz(); }; });
+  const pd = $('#oc-prod'); if (pd) pd.onchange = () => { lerFormOc(); o._produtor = pd.value; const pls = todos('plano', p => p.produtor_id === pd.value);
+    o.plano_id = pls.length === 1 ? pls[0].id : ''; o.talhoes = []; o.relacionada_id = ''; o.maquinas = []; o.funcionarios = []; rerender(); };
+  const rn = $('#oc-relnat'); if (rn) rn.onchange = () => { lerFormOc(); o._relNat = rn.value; rerender(); };
+  $$('input[name="oc-rel"]').forEach(r => r.onchange = () => { lerFormOc(); rerender(); });
+  const cresce = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; };
+  $$('textarea.cresce').forEach(t => { cresce(t); t.addEventListener('input', () => cresce(t)); });
+  ['oc-plano', 'oc-nat', 'oc-abr'].forEach(id => { const el = $('#' + id); if (el) el.onchange = () => { if (id === 'oc-plano') { lerFormOc(); const pp = pega('plano', o.plano_id); if (pp) o._produtor = pp.produtor_id; o.talhoes = []; o.relacionada_id = ''; o.maquinas = []; o.funcionarios = []; rerender(); } else refaz(); }; });
   const fz = $('#oc-faz'); if (fz) fz.onchange = refaz;
   const t1 = $('#oc-tal1'); if (t1) t1.onchange = refaz; $$('[data-octal]').forEach(c => c.onchange = refaz);
   const ligaProd = () => {
@@ -2077,8 +2217,8 @@ function ligarOcorrencia() {
     else rerender();
   };
   const del = $('#oc-apg'); if (del) del.onclick = async () => {
-    if (todos('ocorrencia', x => x.relacionada_id === o.id).length) return aviso('Não é possível apagar', 'Outra ocorrência está relacionada a esta.');
-    if (await confirma('Apagar ocorrência', `Apagar a ocorrência nº ${o.numero}?`, 'Apagar', 1)) { await paraLixeira('ocorrencia', o.id); ED = null; ir('ocorrencias'); }
+    if (todos('ocorrencia', x => x.relacionada_id === o.id).length) return aviso('Não é possível excluir', 'Outra ocorrência está vinculada a esta.');
+    if (await confirma('Excluir ocorrência', `Tem certeza que quer excluir a ocorrência nº ${o.numero}?`, 'Excluir', 1)) { await paraLixeira('ocorrencia', o.id); ED = null; ir('ocorrencias'); }
   };
   const fc = $('#oc-fechar'); if (fc) fc.onclick = async () => {
     lerFormOc(); let v = validarAbertura(o); if (v !== true) return toast(v, 1); v = validarFechamento(o); if (v !== true) return toast(v, 1);
@@ -2109,9 +2249,9 @@ function mensagemOc(o, tipo) {
     if (pl) L.push(`Plano: ${anoPl(pl)} ${safraPl(pl)}`);
     L.push(`Talhões: ${talhoesOcTexto(o)}`);
     L.push(`Data: ${fdata(o.data_ocorrencia)}`);
-    if (o.estadio) L.push(`Estádio: ${o.estadio}`);
-    L.push([`Alvo: ${o.alvo}`, o.grau && `Grau: ${o.grau}`, o.acao && `Ação: ${o.acao}`].filter(Boolean).join(' | '));
-    if (o.consequencia) L.push(`Consequência: ${o.consequencia}`);
+    if (o.estadio) L.push(`Estágio: ${o.estadio}`);
+    L.push([`Alvo: ${o.alvo}`, temValor(o.grau) && `Grau: ${o.grau}`, temValor(o.acao) && `Ação: ${o.acao}`].filter(Boolean).join(' | '));
+    if (temValor(o.consequencia)) L.push(`Consequência: ${o.consequencia}`);
     L.push(''); L.push(o.descricao || '');
     if (prods.length) { L.push(''); L.push('Produtos recomendados:'); prods.forEach(({ x, pr }) => L.push(`• ${pr.nome} – ${fdose(x.dose_rec) || '—'} ${x.unidade_dose || unidadeDose(pr)}`)); }
     const vs = (o.variaveis || []).map(textoVariavel).filter(Boolean); if (vs.length) { L.push(''); vs.forEach(v => L.push(v)); }
@@ -2156,12 +2296,12 @@ const ESTADIOS_CULTURA = {
 };
 const ESTADIOS_GERAIS = ['Emergência', 'Vegetativo inicial', 'Vegetativo final', 'Pré-florescimento', 'Florescimento', 'Enchimento de grãos', 'Maturação'];
 function estadiosCultura(culturaId) { return EST_INI.concat(ESTADIOS_CULTURA[norm(nomeItem(culturaId))] || ESTADIOS_GERAIS, EST_FIM); }
-// estádios possíveis para uma ocorrência: culturas dos talhões escolhidos (ou do plano inteiro)
-// estádio como texto: vegetativo e reprodutivo juntos quando houver (ex.: "V7 × R1")
+// estágios possíveis para uma ocorrência: culturas dos talhões escolhidos (ou do plano inteiro)
+// estágio como texto: vegetativo e reprodutivo juntos quando houver (ex.: "V7 × R1")
 // talhões da ocorrência em texto curto (nome sem a fazenda)
 function talhoesOcTxt(o) { const n = (o.talhoes || []).map(id => nomeTalhao((pegaMesmoApagado('talhao_plano', id) || {}).talhao_id).replace(/^.*?[–-]\s*/, '')).filter(Boolean); return n.length > 2 ? `${n.slice(0, 2).join(', ')} +${n.length - 2}` : n.join(', ') || o.abrangencia || ''; }
 function estTxt(o) { return o.estadio_txt || ((o.estadio || '') + (o.estadio_r ? ' × ' + o.estadio_r : '')); }
-// lê o estádio do jeito que você anota: "V6/V7 x R1-", "V3", "VE/V1", "R5.1" — devolve o vegetativo (o primeiro citado) e o reprodutivo simultâneo
+// lê o estágio do jeito que você anota: "V6/V7 x R1-", "V3", "VE/V1", "R5.1" — devolve o vegetativo (o primeiro citado) e o reprodutivo simultâneo
 function lerEstadio(txt) {
   const t = String(txt || '').toUpperCase().replace(/X/g, ' X ').replace(/\s+/g, ' ').trim(); if (!t) return null;
   const tk = [...t.matchAll(/\b(VE|VC|V\d{1,2}|R\d(?:\.\d)?)\b/g)].map(m => m[1]); if (!tk.length) return null;
@@ -2177,11 +2317,11 @@ function estadiosOc(o) {
 }
 
 /* ================= VISÃO DE RECOMENDAÇÕES =================
-   Colunas sempre por data. Cada coluna = uma aplicação (data + estádio obrigatório). */
+   Colunas sempre por data. Cada coluna = uma aplicação (data + estágio obrigatório). */
 const FRC = { plano: '', cultura: '', modo: 'Planejado', talhao: '' };
 const COR_CLASSE = c => 'cls-' + norm(c || 'outro').replace(/[^a-z]/g, '');
 function programaDe(planoId, culturaId, tpId) { return todos('programa', x => x.plano_id === planoId && x.cultura_id === culturaId && x.talhao_plano_id === tpId)[0] || null; }
-// chave de uma aplicação (data + estádio + produtos e doses): serve para achar talhões com a mesma aplicação planejada
+// chave de uma aplicação (data + estágio + produtos e doses): serve para achar talhões com a mesma aplicação planejada
 function chaveAplicacao(prog, ap) { return [ap.data, ap.estadio, ...(prog.itens || []).filter(i => i.ap === ap.id).map(i => i.produto_id + ':' + i.dose).sort()].join('|'); }
 function cartaoProduto(pr, doseTxt, extra = '', attrs = '') {
   return `<button type="button" class="cartao ${COR_CLASSE(pr && pr.classe)}" ${attrs}><b>${esc(pr ? pr.nome : '(produto apagado)')}</b><span>${doseTxt}</span>${extra}</button>`;
@@ -2202,14 +2342,22 @@ function referenciaPlantio(tpsCult) {
 const dap = (plantio, iso) => plantio && iso ? difDias(plantio, iso) : null;
 function cabData(iso, est, plantio, anterior, daa) {
   const d = new Date(iso + 'T12:00:00'), n = dap(plantio, iso), int = anterior ? difDias(anterior, iso) : null;
-  return `<span class="est">${esc(est || 'sem estádio')}</span><b>${fdata(iso).slice(0, 5)}<small>/${iso.slice(0, 4)} · ${DIAS_SEM[d.getDay()]}</small></b>
+  return `<span class="est">${esc(est || 'sem estágio')}</span><b>${fdata(iso).slice(0, 5)}<small>/${iso.slice(0, 4)} · ${DIAS_SEM[d.getDay()]}</small></b>
   <span class="dap">${n == null ? 'DAP: sem plantio' : (n < 0 ? `${-n} dias antes do plantio` : `${n} DAP`)}${int != null ? ` · <i>DEA ${int}</i>` : ''}${daa != null ? ` · <i class="daa">${daa} DAA</i>` : ''}</span>`;
+}
+// variedade dos talhões mostrados: uma só → o nome; várias → cada uma com seus talhões
+function faixaVariedade(tps) {
+  const grupos = new Map(); tps.forEach(tp => { const k = tp.variedade_id || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(nomeTalhao(tp.talhao_id).replace(/^.*?[–-]\s*/, '')); });
+  if (!grupos.size) return '';
+  if (grupos.size === 1) { const [k] = grupos.keys(); return `<div><span>Variedade</span><b>${k ? esc(nomeItem(k)) : '—'}</b>${k ? '' : '<small>não informada no plano</small>'}</div>`; }
+  return `<div class="faixa-var"><span>Variedades</span>${[...grupos.entries()].map(([k, ts]) => `<small><b>${k ? esc(nomeItem(k)) : 'não informada'}</b> · ${esc(ts.join(', '))}</small>`).join('')}</div>`;
 }
 function faixaPlantio(ref, tpsCult) {
   if (!ref.data) return `<div class="faixa-dap alerta">Sem data de plantio nos talhões desta cultura. Para ver o DAP, abra o Plano de safra, clique no talhão e preencha o campo Data de plantio.</div>`;
   const hoje = difDias(ref.data, hojeISO());
   return `<div class="faixa-dap"><div><span>Plantio</span><b>${fdata(ref.data)}</b>${ref.ultima !== ref.data ? `<small>talhões de ${fdata(ref.data)} a ${fdata(ref.ultima)}; DAP contado do mais antigo</small>` : ''}</div>
     <div><span>Hoje</span><b>${hoje >= 0 ? hoje + ' DAP' : (-hoje) + ' dias para o plantio'}</b><small>${fdata(hojeISO())}</small></div>
+    ${faixaVariedade(tpsCult)}
     ${ref.faltam ? `<div><span>Atenção</span><small>${ref.faltam} talhão(ões) sem data de plantio</small></div>` : ''}</div>`;
 }
 TELAS.recomendacoes = main => {
@@ -2232,7 +2380,7 @@ TELAS.recomendacoes = main => {
     ${campo('Cultura', `<select id="rc-cult">${opts(culturas.map(c => ({ v: c, t: nomeItem(c) })), FRC.cultura, culturas.length ? null : '—')}</select>`)}
     ${campo('Visão', seg('modo', ['Planejado', 'Realizado']))}
     ${campo('Talhão', `<select id="rc-tal">${opts(tpsCult.map(x => ({ v: x.id, t: `${nomeTalhao(x.talhao_id)} · ${farea(x.area_plantada)} ha${FRC.modo === 'Planejado' && pl && !programaDe(pl.id, FRC.cultura, x.id) ? ' (sem programa)' : ''}` })), FRC.talhao, FRC.modo === 'Realizado' ? 'Todos' : null)}</select>`)}</div>
-    ${pl && FRC.cultura ? `<div class="nota">${esc(nomeItem(FRC.cultura))} · ${tpsCult.length} talhão(ões) · ${farea(area)} ha. ${FRC.modo === 'Planejado' ? 'Cada talhão tem o seu programa. Cada coluna é uma aplicação planejada, em ordem de data, com o estádio previsto. Use "Copiar para outros talhões" quando o programa for o mesmo em um, vários ou todos os talhões.' : 'Colunas pela data da aplicação: data real quando a ocorrência foi fechada; data ideal quando ainda está aberta. Cartão cheio = aplicado; contorno tracejado = recomendado, ainda aberto.'}</div>` : ''}
+    ${pl && FRC.cultura ? `<div class="nota">${esc(nomeItem(FRC.cultura))} · ${tpsCult.length} talhão(ões) · ${farea(area)} ha. ${FRC.modo === 'Planejado' ? 'Cada talhão tem o seu programa. Cada coluna é uma aplicação planejada, em ordem de data, com o estágio previsto. Use "Copiar para outros talhões" quando o programa for o mesmo em um, vários ou todos os talhões.' : 'Colunas pela data da aplicação: data real quando a ocorrência foi fechada; data ideal quando ainda está aberta. Cartão cheio = aplicado; contorno tracejado = recomendado, ainda aberto.'}</div>` : ''}
   </section>${corpo}${legendaClasses()}`;
   $('#rc-plano').onchange = e => { FRC.plano = e.target.value; FRC.cultura = ''; FRC.talhao = ''; rerender(); };
   $('#rc-cult').onchange = e => { FRC.cultura = e.target.value; FRC.talhao = ''; rerender(); };
@@ -2253,24 +2401,24 @@ function quadroPlanejado(pl, tpsCult) {
   const feito = (ap, prodId) => realizados.some(o => o.estadio === ap.estadio && (o.produtos || []).some(x => x.produto_id === prodId));
   const col = (ap, k) => {
     const its = prog.itens.map((it, i) => ({ it, i })).filter(x => x.it.ap === ap.id).sort((a, b) => porClasse(a.it.produto_id, b.it.produto_id));
-    return `<div class="coluna"><div class="col-cab"><button type="button" class="col-titulo" title="Mudar data ou estádio" data-edap="${ap.id}">${cabData(ap.data, ap.estadio, ref.data, k ? aps[k - 1].data : '')}</button><button type="button" class="mais" title="Adicionar produto" data-addp="${ap.id}">+</button></div>
+    return `<div class="coluna"><div class="col-cab"><button type="button" class="col-titulo" title="Mudar data ou estágio" data-edap="${ap.id}">${cabData(ap.data, ap.estadio, ref.data, k ? aps[k - 1].data : '')}</button><button type="button" class="mais" title="Adicionar produto" data-addp="${ap.id}">+</button></div>
     <div class="col-corpo">${its.map(({ it, i }) => { const pr = pegaMesmoApagado('produto', it.produto_id); return cartaoProduto(pr, `${fdose(it.dose) || '—'} ${esc(unidadeDose(pr))}`, feito(ap, it.produto_id) ? '<em>✓ recomendado</em>' : '', `data-edp="${i}"`); }).join('') || '<div class="col-vazia">Sem produtos.<br>Use o + acima.</div>'}</div>
     <div class="col-pe">${its.length ? `<button type="button" class="mini" data-gerar="${ap.id}">Gerar recomendação</button>${mesmos(ap).length ? `<small class="muted">igual em mais ${mesmos(ap).length} talhão(ões)</small>` : ''}` : ''}</div></div>`;
   };
   return `<section class="card"><div class="cab"><h2>Programa planejado · ${esc(nomeItem(FRC.cultura))} · ${esc(nomeTalhao(tp.talhao_id))}</h2><div class="linha"><button class="btn" id="rc-novaap">+ Nova aplicação</button>${aps.length && tpsCult.length > 1 ? '<button class="btn sec" id="rc-copiar">Copiar para outros talhões</button>' : ''}${!aps.length && outrosCom.length ? '<button class="btn sec" id="rc-copiarde">Copiar de outro talhão</button>' : ''}</div></div>
     ${faixaPlantio(ref, [tp])}
-    ${aps.length ? `<div class="quadro">${aps.map(col).join('')}</div>` : `<div class="card vazio">Programa vazio neste talhão. Clique em "+ Nova aplicação", informe a data e o estádio, e depois inclua os produtos com o botão +.${outrosCom.length ? ' Ou use "Copiar de outro talhão".' : ''}</div>`}
-    <div class="nota">Clique no estádio ou na data para mudar a aplicação; clique num cartão para mudar a dose ou tirar o produto. "Gerar recomendação" abre uma ocorrência de Recomendação já preenchida (estádio, data ideal, este talhão e os talhões com a mesma aplicação planejada, e produtos); você confere e salva.</div></section>`;
+    ${aps.length ? `<div class="quadro">${aps.map(col).join('')}</div>` : `<div class="card vazio">Programa vazio neste talhão. Clique em "+ Nova aplicação", informe a data e o estágio, e depois inclua os produtos com o botão +.${outrosCom.length ? ' Ou use "Copiar de outro talhão".' : ''}</div>`}
+    <div class="nota">Clique no estágio ou na data para mudar a aplicação; clique num cartão para mudar a dose ou tirar o produto. "Gerar recomendação" abre uma ocorrência de Recomendação já preenchida (estágio, data ideal, este talhão e os talhões com a mesma aplicação planejada, e produtos); você confere e salva.</div></section>`;
 }
 async function salvarPrograma(pl, alterar) {
   const prog = programaDe(pl.id, FRC.cultura, FRC.talhao) || { plano_id: pl.id, cultura_id: FRC.cultura, talhao_plano_id: FRC.talhao, aplicacoes: [], itens: [] };
   prog.aplicacoes = prog.aplicacoes || []; prog.itens = prog.itens || []; alterar(prog); await salvar('programa', prog); rerender();
 }
 async function editarAplicacao(ap) {
-  const corpo = `<div class="grade g2">${campo('Data prevista *', `<input type="date" id="m-apd" value="${esc(ap.data || '')}">`)}${campo('Estádio *', `<select id="m-ape">${optsFixasComAntigo(estadiosCultura(FRC.cultura), ap.estadio)}</select>`)}</div>`;
+  const corpo = `<div class="grade g2">${campo('Data prevista *', `<input type="date" id="m-apd" value="${esc(ap.data || '')}">`)}${campo('Estágio *', `<select id="m-ape">${optsFixasComAntigo(estadiosCultura(FRC.cultura), ap.estadio)}</select>`)}</div>`;
   const bts = [{ txt: 'Salvar', val: 'salvar' }, { txt: 'Cancelar', val: false, cls: 'sec' }]; if (ap.id) bts.push({ txt: 'Apagar aplicação', val: 'apagar', cls: 'perigo' });
   const res = await modal(ap.id ? 'Aplicação planejada' : 'Nova aplicação', corpo, bts, {
-    validar: (v, m) => v === 'apagar' ? true : !$('#m-apd', m).value ? 'Informe a data prevista.' : !$('#m-ape', m).value ? 'Escolha o estádio.' : true,
+    validar: (v, m) => v === 'apagar' ? true : !$('#m-apd', m).value ? 'Informe a data prevista.' : !$('#m-ape', m).value ? 'Escolha o estágio.' : true,
     coletar: m => ({ data: $('#m-apd', m).value, estadio: $('#m-ape', m).value })
   });
   if (!res) return null; if (res.val === 'apagar') return 'apagar'; return res.dados;
@@ -2341,8 +2489,8 @@ async function editarItemPrograma(it) {
   const res = await modal(it.produto_id && it.dose != null ? 'Produto no programa' : 'Adicionar produto', corpo, bts, {
     onAbrir: m => {
       const s = $('#m-ip', m), temCad = !!$('#m-pn', m);
-      const unids = (cl, at) => { if (temCad) $('#m-pu', m).innerHTML = optsFixas(unidadesProduto(cl), at, null); };
-      const u = () => { const pr = pega('produto', s.value), un = temCad ? $('#m-pu', m).value : (pr && pr.unidade); const t = un ? (un === 'sementes' ? 'sementes/m' : un + '/ha') : ''; $('#m-idl', m).textContent = 'Dose recomendada' + (t ? ` (${t})` : ''); };
+      const unids = (cl, at) => { if (temCad) $('#m-pu', m).innerHTML = optsFixas([...new Set([...unidadesProduto(cl), at].filter(Boolean))], at, null); };
+      const u = () => { const pr = pega('produto', s.value), un = temCad ? $('#m-pu', m).value : (pr && pr.unidade); const t = un ? doseDeUnidade(un) : ''; $('#m-idl', m).textContent = 'Dose recomendada' + (t ? ` (${t})` : ''); };
       const carrega = () => { const pr = pega('produto', s.value); if (temCad && pr) { $('#m-pn', m).value = pr.nome; $('#m-pc', m).innerHTML = optsFixasComAntigo(CLASSES_PRODUTO, pr.classe || ''); unids(pr.classe, pr.unidade || 'L'); } u(); };
       if (temCad) { unids(pr0.classe, pr0.unidade || 'L'); $('#m-pc', m).onchange = () => { unids($('#m-pc', m).value, $('#m-pu', m).value); u(); }; $('#m-pu', m).onchange = u; }
       u(); s.onchange = () => { if (s.value !== '__novo__') return carrega(); doseDigitada = $('#m-id', m).value; modalResolver('novo'); };
@@ -2378,10 +2526,10 @@ function tabelaDapDea(tps) {
     });
   });
   if (!linhas.length) return '';
-  return `<h3>DAP, DEA e DAA das aplicações realizadas</h3><div class="rolagem"><table class="t"><thead><tr><th>Talhão</th><th>Aplicação</th><th>Data real</th><th>DAP</th><th>DEA</th><th>DAA</th><th>Estádio</th><th>Ocorrência e produtos</th></tr></thead><tbody>${linhas.join('')}</tbody></table></div>
+  return `<h3>DAP, DEA e DAA das aplicações realizadas</h3><div class="rolagem"><table class="t"><thead><tr><th>Talhão</th><th>Aplicação</th><th>Data real</th><th>DAP</th><th>DEA</th><th>DAA</th><th>Estágio</th><th>Ocorrência e produtos</th></tr></thead><tbody>${linhas.join('')}</tbody></table></div>
   <div class="nota">DAP = dias após o plantio do próprio talhão (negativo = antes do plantio, dessecação). DEA = dias entre esta aplicação e a anterior realizada no mesmo talhão. DAA = dias após a aplicação. Entram só as recomendações fechadas, pela data real.</div>`;
 }
-// evolução dos estádios: registros com estádio fenológico (vistorias e recomendações), por talhão, com os dias entre um estádio e o seguinte
+// evolução dos estágios: registros com estágio fenológico (vistorias e recomendações), por talhão, com os dias entre um estágio e o seguinte
 function tabelaEstadios(tps) {
   const linhas = [], marcos = {}, fen = e => /^(VE|VC|V\d+|R\d)/.test(e || '');
   const ordem = e => { const m = String(e).match(/^(VE|VC|V(\d+)|R(\d)(?:\.(\d))?)/); if (!m) return -1; return m[1] === 'VE' ? 0 : m[1] === 'VC' ? 1 : m[2] ? 1 + +m[2] : 100 + +m[3] * 10 + +(m[4] || 0); };
@@ -2392,27 +2540,27 @@ function tabelaEstadios(tps) {
     let ant = null;
     [...porData.entries()].forEach(([d, o]) => {
       const ord = x => Math.max(ordem(x.estadio), x.estadio_r ? ordem(x.estadio_r) : -1) * 1000 + ordem(x.estadio); // R manda; empate pelo V
-      if (ant && ord(o) <= ant.ord) return; // mesmo estádio (ou registro mais atrasado que o anterior): não é mudança
-      const txt = (String(o.descricao || '').match(/Vistoria de estádios em [^:]+:\s*([^.]+)\./) || [])[1] || o.estadio;
+      if (ant && ord(o) <= ant.ord) return; // mesmo estágio (ou registro mais atrasado que o anterior): não é mudança
+      const txt = (String(o.descricao || '').match(/Vistoria de est[áa][dg]ios em [^:]+:\s*([^.]+)\./) || [])[1] || o.estadio;
       linhas.push(`<tr><td>${esc(nomeTalhao(tp.talhao_id))}</td><td>${fdata(d)}</td><td><b>${esc(estTxt(o))}</b>${txt !== o.estadio && txt !== estTxt(o) ? ` <small class="muted">${esc(txt)}</small>` : ''}</td><td class="num">${pl0 ? difDias(pl0, d) : '—'}</td>
       <td class="num">${ant ? difDias(ant.d, d) : '—'}</td><td>${ant ? `${esc(ant.e)} → ${esc(estTxt(o))}` : (pl0 ? 'plantio → ' + esc(estTxt(o)) : '')}</td><td><button type="button" class="link" data-iroc="${o.id}">Nº ${o.numero}</button> <small class="muted">${esc(o.natureza)}</small></td></tr>`);
       ant = { d, e: estTxt(o), ord: ord(o) }; (marcos[tp.id] = marcos[tp.id] || []).push({ d, e: estTxt(o), txt, o });
     });
   });
-  const bt = '<button type="button" class="btn sec" id="rc-vist">+ Registrar estádios (vistoria)</button>';
-  if (!linhas.length) return `<h3>Evolução dos estádios</h3>${bt}`;
-  return `<h3>Evolução dos estádios</h3><div class="linha" style="margin-bottom:10px">${bt}</div>${graficoEstadios(tps, marcos)}<details class="det-est"><summary>Ver em tabela</summary><div class="rolagem"><table class="t"><thead><tr><th>Talhão</th><th>Data</th><th>Estádio</th><th>DAP</th><th>Dias desde o estádio anterior</th><th>Mudança</th><th>Registro</th></tr></thead><tbody>${linhas.join('')}</tbody></table></div>
-  <div class="nota">Cada linha é a primeira data em que o talhão foi registrado num estádio novo (vistorias informativas e recomendações). "Dias desde o estádio anterior" conta entre os registros; a mudança real pode ter ocorrido entre uma visita e outra.</div></details>`;
+  const bt = '<button type="button" class="btn sec" id="rc-vist">+ Registrar estágios (vistoria)</button>';
+  if (!linhas.length) return `<h3>Evolução dos estágios</h3>${bt}`;
+  return `<h3>Evolução dos estágios</h3><div class="linha" style="margin-bottom:10px">${bt}</div>${baloesEstagios(tps, marcos)}<details class="det-est"><summary>Ver em tabela</summary><div class="rolagem"><table class="t"><thead><tr><th>Talhão</th><th>Data</th><th>Estágio</th><th>DAP</th><th>Dias desde o estágio anterior</th><th>Mudança</th><th>Registro</th></tr></thead><tbody>${linhas.join('')}</tbody></table></div>
+  <div class="nota">Cada linha é a primeira data em que o talhão foi registrado num estágio novo (vistorias informativas e recomendações). "Dias desde o estágio anterior" conta entre os registros; a mudança real pode ter ocorrido entre uma visita e outra.</div></details>`;
 }
-// gráfico: uma faixa por talhão, do plantio (0 DAP) até hoje; cada estádio marcado no DAP em que foi registrado, com os dias desde o anterior
-// vistoria de estádios: uma data e o estádio de cada talhão, como você anota (vira uma ocorrência Informativa por talhão)
+// gráfico: uma faixa por talhão, do plantio (0 DAP) até hoje; cada estágio marcado no DAP em que foi registrado, com os dias desde o anterior
+// vistoria de estágios: uma data e o estágio de cada talhão, como você anota (vira uma ocorrência Informativa por talhão)
 async function registrarVistoria(pl, tps) {
   const corpo = `<div class="grade g2">${campo('Data da vistoria *', `<input type="date" id="m-vd" value="${hojeISO()}">`)}</div>
   <div class="nota">Escreva do seu jeito: <b>V3</b>, <b>V6/V7 x R1-</b>, <b>VE/V1</b>, <b>R5.1</b>. Deixe em branco os talhões que não foram vistos.</div>
   <div class="lista-vist">${tps.map(tp => { const u = ultimoEstadio(tp); return `<div class="campo"><label>${esc(nomeTalhao(tp.talhao_id))}${u ? ` <small class="muted">último: ${esc(u.txt)} em ${fdata(u.d).slice(0, 5)}</small>` : ''}</label><input data-vt="${tp.id}" placeholder="ex.: V6/V7 x R1-" autocomplete="off"></div>`; }).join('')}</div>`;
-  const res = await modal('Registrar estádios', corpo, [{ txt: 'Registrar', val: true }, { txt: 'Cancelar', val: false, cls: 'sec' }], { largo: true,
+  const res = await modal('Registrar estágios', corpo, [{ txt: 'Registrar', val: true }, { txt: 'Cancelar', val: false, cls: 'sec' }], { largo: true,
     validar: (v, m) => { const d = $('#m-vd', m).value; if (!d) return 'Informe a data.'; if (d > hojeISO()) return 'A data não pode ser futura.';
-      const cheios = $$('[data-vt]', m).filter(i => i.value.trim()); if (!cheios.length) return 'Preencha o estádio de pelo menos um talhão.';
+      const cheios = $$('[data-vt]', m).filter(i => i.value.trim()); if (!cheios.length) return 'Preencha o estágio de pelo menos um talhão.';
       const ruim = cheios.find(i => !lerEstadio(i.value)); return ruim ? `Não entendi "${ruim.value}". Use V1, V6/V7 x R1-, R5.1…` : true; },
     coletar: m => ({ d: $('#m-vd', m).value, l: $$('[data-vt]', m).filter(i => i.value.trim()).map(i => ({ tp: i.dataset.vt, txt: i.value })) }) });
   if (!res) return;
@@ -2420,15 +2568,26 @@ async function registrarVistoria(pl, tps) {
   for (const x of l) {
     const lt = lerEstadio(x.txt), tp = pega('talhao_plano', x.tp), pl0 = plantioTP(tp), dp = pl0 ? difDias(pl0, d) : null;
     const o = { plano_id: pl.id, natureza: 'Informativa', alvo: 'Lavoura', abrangencia: 'Um talhão', talhoes: [x.tp], fazenda_id: '', data_ocorrencia: d, estadio: lt.estadio, estadio_r: lt.estadio_r, estadio_txt: lt.estadio_txt,
-      grau: '', acao: '', consequencia: '', data_ideal: '', relacionada_id: '', descricao: `Vistoria de estádios em ${fdata(d)}: ${lt.estadio_txt}.${dp != null ? ` ${dp} dias desde o plantio.` : ''}`,
-      produtos: [], variaveis: [], maquinas: [], funcionarios: [], situacao: 'Fechada', data_real: '', data_fechamento: d, atendimento: '', pontualidade: '', impacto: 'Sem impacto', obs_fechamento: 'Registro de vistoria (estádio fenológico).' };
+      grau: '', acao: '', consequencia: '', data_ideal: '', relacionada_id: '', descricao: `Vistoria de estágios em ${fdata(d)}: ${lt.estadio_txt}.${dp != null ? ` ${dp} dias desde o plantio.` : ''}`,
+      produtos: [], variaveis: [], maquinas: [], funcionarios: [], situacao: 'Fechada', data_real: '', data_fechamento: d, atendimento: '', pontualidade: '', impacto: 'Não se aplica', obs_fechamento: 'Registro de vistoria (estágio fenológico).' };
     o.numero = proximoNumero(); CONFIG.seq_ocorrencia = o.numero; await salvarConfig(); await salvar('ocorrencia', o);
   }
-  toast(`Estádios registrados: ${l.length} talhão(ões).`); rerender();
+  toast(`Estágios registrados: ${l.length} talhão(ões).`); rerender();
 }
 function ultimoEstadio(tp) {
   const o = todos('ocorrencia', x => x.estadio && /^(VE|VC|V\d|R\d)/.test(x.estadio) && (x.talhoes || []).includes(tp.id)).sort((a, b) => (b.data_ocorrencia || '').localeCompare(a.data_ocorrencia || ''))[0];
   return o ? { d: o.data_ocorrencia, txt: estTxt(o) } : null;
+}
+// evolução dos estágios: uma linha por talhão só com os balões registrados (estágio · DAP · data) e os dias entre eles
+function baloesEstagios(tps, marcos) {
+  const hoje = hojeISO(), fase = o => o.estadio_r || /^R/.test(o.estadio) ? 'r' : 'v';
+  const linhas = tps.map(tp => {
+    const pl = plantioTP(tp), ms = marcos[tp.id] || [], u = ultimoRegistroEstadio(tp), dv = u ? difDias(u.data_ocorrencia, hoje) : null;
+    const bs = ms.map((m, i) => `${i ? `<span class="bl-int">+${difDias(ms[i - 1].d, m.d)} d</span>` : ''}<button type="button" class="bl ${fase(m.o)}${i === ms.length - 1 ? ' at' : ''}" data-iroc="${m.o.id}" title="Abrir a ocorrência Nº ${m.o.numero}"><b>${esc(m.e)}</b><small>${pl ? difDias(pl, m.d) + ' DAP · ' : ''}${fdata(m.d).slice(0, 5)}</small></button>`).join('');
+    return `<div class="bl-lin"><div class="bl-tn"><b>${esc(nomeTalhao(tp.talhao_id).replace(/^.*?[–-]\s*/, ''))}</b><small>${pl ? `${fdata(pl).slice(0, 5)} · ${difDias(pl, hoje)} DAP` : 'sem plantio'}</small></div>
+      <div class="bl-bs">${bs || '<span class="muted">nenhum estágio registrado</span>'}</div><div class="bl-vi ${dv != null && dv > 7 ? 'atrasado' : ''}">${dv != null ? `há ${dv} d` : '—'}</div></div>`;
+  }).join('');
+  return `<div class="bl-tab">${linhas}</div><div class="evo-leg"><span><i class="veg"></i>vegetativo</span><span><i class="rep"></i>reprodutivo (mesmo com V junto)</span><span>o último balão de cada linha é o estágio atual · DAP e data da vistoria · "+12 d" = dias desde o estágio anterior · "há N d" = dias desde a última vistoria (laranja passou de 7)</span></div>`;
 }
 function graficoEstadios(tps, marcos) {
   const hoje = hojeISO(), lin = tps.filter(tp => plantioTP(tp)).map(tp => ({ tp, pl: plantioTP(tp), ms: marcos[tp.id] || [] }));
@@ -2438,21 +2597,28 @@ function graficoEstadios(tps, marcos) {
   const passo = max > 120 ? 20 : 10, ticks = []; for (let t = 0; t <= max; t += passo) ticks.push(t);
   const linhas = lin.map(({ tp, pl, ms }) => {
     const h = difDias(pl, hoje), pts = ms.map(m => ({ ...m, dp: difDias(pl, m.d) }));
+    // balões perto demais: o seguinte avança para a direita (mínimo ~7% da largura)
+    { let ant = -99; pts.forEach(m => { const v = Math.max(0, Math.min(100, m.dp / max * 100)); m.xl = Math.max(v, ant + 7).toFixed(2) + '%'; ant = parseFloat(m.xl); }); }
     const seg = pts.map((m, i) => { const fim = i + 1 < pts.length ? pts[i + 1].dp : h; return `<i class="seg ${cor(m)}" style="left:${x(m.dp)};width:calc(${x(fim)} - ${x(m.dp)})"></i>`; }).join('');
-    const mk = pts.map((m, i) => `<button type="button" class="mk ${cor(m)}" style="left:${x(m.dp)}" data-iroc="${m.o.id}" title="${esc(fdata(m.d))} · ${esc(m.txt)} · ${m.dp} DAP"><b>${esc(m.e)}</b><span>${m.dp}</span></button>${i ? `<em class="int" style="left:calc((${x(pts[i - 1].dp)} + ${x(m.dp)}) / 2)">+${m.dp - pts[i - 1].dp} d</em>` : ''}`).join('');
+    const mk = pts.map((m, i) => `<button type="button" class="mk ${cor(m)}" style="left:${m.xl}" data-iroc="${m.o.id}" title="${esc(fdata(m.d))} · ${esc(m.txt)} · ${m.dp} DAP"><b>${esc(m.e)}</b><span>${m.dp}</span></button>${i ? `<em class="int" style="left:calc((${pts[i - 1].xl} + ${m.xl}) / 2)">+${m.dp - pts[i - 1].dp} d</em>` : ''}`).join('');
     return `<div class="evo-lin"><div class="evo-nome">${esc(nomeTalhao(tp.talhao_id).replace(/^.*?[–-]\s*/, ''))} <small>plantio ${fdata(pl).slice(0, 5)} · hoje ${h} DAP${ms.length ? ' · ' + esc(ms[ms.length - 1].e) : ''}</small></div>
       <div class="evo-barra"><i class="hoje" style="left:0"></i><span class="hoje-t" style="left:0;transform:none">plantio · ${fdata(pl).slice(0, 5)}</span><i class="base" style="width:${x(h)}"></i>${(r => r ? `<i class="base rep" style="left:${x(r.dp)};width:calc(${x(h)} - ${x(r.dp)})"></i>` : '')(pts.find(m => cor(m) === 'rep'))}<i class="hoje" style="left:${x(h)}"></i><span class="hoje-t" style="left:${x(h)}">hoje · ${h}</span>${mk}</div></div>`;
   }).join('');
   const alt = Math.min(360, Math.max(180, max * 5)), y = dp => Math.max(0, Math.min(100, dp / max * 100)).toFixed(2) + '%';
+  // celular: posições em pixels; quando dois registros ficam perto, o balão de baixo avança (desce) para não sobrepor
+  const GAP = 34, GAP_PL = 30;
   const vert = lin.map(({ tp, pl, ms }) => {
-    const h = difDias(pl, hoje), pts = ms.map(m => ({ ...m, dp: difDias(pl, m.d) }));
-    const seg = pts.map((m, i) => { const fim = i + 1 < pts.length ? pts[i + 1].dp : h; return `<i class="seg ${cor(m)}" style="top:${y(m.dp)};height:calc(${y(fim)} - ${y(m.dp)})"></i>`; }).join('');
-    const mk = pts.map((m, i) => `<button type="button" class="vmk ${cor(m)}" style="top:${y(m.dp)}" data-iroc="${m.o.id}"><b>${esc(m.e)}</b><span>${m.dp} DAP<small>${fdata(m.d).slice(0, 5)}</small></span></button>${i ? `<em class="vint" style="top:calc((${y(pts[i - 1].dp)} + ${y(m.dp)}) / 2)">+${m.dp - pts[i - 1].dp} d</em>` : ''}`).join('');
+    const h = difDias(pl, hoje), pts = ms.map(m => ({ ...m, dp: difDias(pl, m.d) })), py = dp => Math.max(0, dp / max * alt);
+    let ant = GAP_PL - GAP; pts.forEach(m => { m.y = Math.max(py(m.dp), ant + GAP); ant = m.y; });
+    const hy = Math.max(py(h), pts.length ? ant + GAP : GAP_PL), altura = hy + 24, px = v => v.toFixed(1) + 'px';
+    const seg = pts.map((m, i) => { const fim = i + 1 < pts.length ? pts[i + 1].y : hy; return `<i class="seg ${cor(m)}" style="top:${px(m.y)};height:${px(fim - m.y)}"></i>`; }).join('');
+    const mk = pts.map((m, i) => `<button type="button" class="vmk ${cor(m)}" style="top:${px(m.y)}" data-iroc="${m.o.id}"><b>${esc(m.e)}</b><span>${m.dp} DAP<small>${fdata(m.d).slice(0, 5)}</small></span></button>${i ? `<em class="vint" style="top:${px((pts[i - 1].y + m.y) / 2)}">+${m.dp - pts[i - 1].dp} d</em>` : ''}`).join('');
+    const r0 = pts.find(m => cor(m) === 'rep');
     return `<div class="vcard"><div class="evo-nome">${esc(nomeTalhao(tp.talhao_id).replace(/^.*?[–-]\s*/, ''))}</div>
-      <div class="vtrilho" style="height:${alt}px"><i class="vbase" style="height:${y(h)}"></i>${(r => r ? `<i class="vbase rep" style="top:${y(r.dp)};height:calc(${y(h)} - ${y(r.dp)})"></i>` : '')(pts.find(m => cor(m) === 'rep'))}<i class="vpl-m"></i><span class="vpl">plantio · ${fdata(pl).slice(0, 5)}</span><i class="vhoje" style="top:${y(h)}"></i>${pts.some(m => h - m.dp < max * 0.08) ? '' : `<span class="vhoje-t" style="top:${y(h)}">hoje · ${h} DAP</span>`}${mk}</div></div>`;
+      <div class="vtrilho" style="height:${px(altura)}"><i class="vbase" style="height:${px(hy)}"></i>${r0 ? `<i class="vbase rep" style="top:${px(r0.y)};height:${px(hy - r0.y)}"></i>` : ''}<i class="vpl-m"></i><span class="vpl">plantio · ${fdata(pl).slice(0, 5)}</span><i class="vhoje" style="top:${px(hy)}"></i><span class="vhoje-t" style="top:${px(hy)}">hoje · ${h} DAP</span>${mk}</div></div>`;
   }).join('');
-  const leg = `<div class="evo-leg"><span><i class="veg"></i>Vegetativo (VE, VC, V1…)</span><span><i class="rep"></i>Reprodutivo (mesmo com vegetativo junto): a linha fica laranja a partir daí</span><span>de cima (plantio) para baixo (hoje), ambos em azul · "+12 d" = dias desde o estádio anterior</span></div>`;
-  return `<div class="evo-v">${vert}</div><div class="evo-v-leg">${leg}</div><div class="evo">${linhas}<div class="evo-eixo">${ticks.map(t => `<span style="left:${x(t)}">${t}</span>`).join('')}</div><div class="evo-leg"><span><i class="veg"></i>Vegetativo (VE, VC, V1…)</span><span><i class="rep"></i>Reprodutivo (mesmo com vegetativo junto): a linha fica laranja a partir daí</span><span>número embaixo = DAP · "+12 d" = dias desde o estádio anterior · azul = plantio e hoje</span></div></div>`;
+  const leg = `<div class="evo-leg"><span><i class="veg"></i>Vegetativo (VE, VC, V1…)</span><span><i class="rep"></i>Reprodutivo (mesmo com vegetativo junto): a linha fica laranja a partir daí</span><span>de cima (plantio) para baixo (hoje), ambos em azul · "+12 d" = dias desde o estágio anterior</span></div>`;
+  return `<div class="evo-v">${vert}</div><div class="evo-v-leg">${leg}</div><div class="evo">${linhas}<div class="evo-eixo">${ticks.map(t => `<span style="left:${x(t)}">${t}</span>`).join('')}</div><div class="evo-leg"><span><i class="veg"></i>Vegetativo (VE, VC, V1…)</span><span><i class="rep"></i>Reprodutivo (mesmo com vegetativo junto): a linha fica laranja a partir daí</span><span>número embaixo = DAP · "+12 d" = dias desde o estágio anterior · azul = plantio e hoje</span></div></div>`;
 }
 // editar um produto direto do quadro de recomendações (troca de produto, dose, unidade ou exclusão)
 const UNIDADES_DOSE = ['L/ha', 'mL/ha', 'kg/ha', 'g/ha', 't/ha', 'mL/kg sem.', 'g/kg sem.', 'mL/100 kg sem.', 'sementes/m', 'sementes/ha'];
@@ -2484,7 +2650,7 @@ async function acrescentarProdutoReco(ocId, pre = {}) {
   ${campo(`<span id="m-adl">${rotDose}</span> *`, `<input id="m-ad" inputmode="decimal" placeholder="0,000" value="${esc(pre.dose || '')}">`)}</div>`;
   let dig = '';
   const r = await modal('Acrescentar produto', corpo, [{ txt: 'Acrescentar', val: 'ok' }, { txt: 'Cancelar', val: false, cls: 'sec' }], {
-    onAbrir: m => { const s = $('#m-ap', m), u = () => { const pr = pega('produto', s.value), un = pr && pr.unidade; $('#m-adl', m).textContent = rotDose + (un ? ` (${un === 'sementes' ? 'sementes/m' : un + '/ha'})` : ''); };
+    onAbrir: m => { const s = $('#m-ap', m), u = () => { const pr = pega('produto', s.value), un = pr && pr.unidade; $('#m-adl', m).textContent = rotDose + (un ? ` (${doseDeUnidade(un)})` : ''); };
       u(); s.onchange = () => { if (s.value !== '__novo__') return u(); dig = $('#m-ad', m).value; modalResolver('novo'); }; },
     validar: (v, m) => { const pid = $('#m-ap', m).value; if (!pid || pid === '__novo__') return 'Escolha o produto.';
       if (o.produtos.some(y => y.produto_id === pid)) return 'Este produto já está nesta ocorrência. Clique no cartão dele para mudar a dose.';
@@ -2505,10 +2671,10 @@ async function editarProdutoReco(ocId, idx) {
   <div class="grade g2">${campo('Nome comercial *', `<input id="m-pn" value="${esc(pr0 ? pr0.nome : '')}">`)}${campo('Classe *', `<select id="m-pc">${optsFixasComAntigo(CLASSES_PRODUTO, pr0 ? pr0.classe : '')}</select>`)}
   ${campo('Unidade do produto *', `<select id="m-pu"></select>`)}${campo(`<span id="m-rdl">${rotDose}</span> *`, `<input id="m-rd" inputmode="decimal" value="${esc(fdose(dose0))}">`)}</div>
   <div class="nota">Nome, classe e unidade são corrigidos também em Produtos e em todas as ocorrências deste produto.</div>`;
-  const r = await modal('Editar produto', corpo, [{ txt: 'Salvar', val: 'salvar' }, { txt: '+ Produto', val: 'acrescentar', cls: 'sec' }, { txt: 'Tirar desta recomendação', val: 'excluir', cls: 'perigo' }, { txt: 'Cancelar', val: false, cls: 'sec' }], {
+  const r = await modal('Editar produto', corpo, [{ txt: 'Salvar', val: 'salvar' }, { txt: '+ Produto', val: 'acrescentar', cls: 'sec' }, { txt: 'Cancelar', val: false, cls: 'sec' }, { txt: 'Excluir', val: 'excluir', cls: 'perigo' }], {
     onAbrir: m => {
-      const rot = () => { const u = $('#m-pu', m).value; $('#m-rdl', m).textContent = `${rotDose}${u ? ` (${u === 'sementes' ? 'sementes/m' : u + '/ha'})` : ''}`; };
-      const unids = (cl, at) => { $('#m-pu', m).innerHTML = optsFixas(unidadesProduto(cl), at, null); rot(); };
+      const rot = () => { const u = $('#m-pu', m).value; $('#m-rdl', m).textContent = `${rotDose}${u ? ` (${doseDeUnidade(u)})` : ''}`; };
+      const unids = (cl, at) => { $('#m-pu', m).innerHTML = optsFixas([...new Set([...unidadesProduto(cl), at].filter(Boolean))], at, null); rot(); };
       unids(pr0 ? pr0.classe : '', pr0 ? pr0.unidade : 'L');
       $('#m-pc', m).onchange = () => unids($('#m-pc', m).value, $('#m-pu', m).value); $('#m-pu', m).onchange = rot;
     },
@@ -2519,8 +2685,8 @@ async function editarProdutoReco(ocId, idx) {
   if (r.val === 'acrescentar') return acrescentarProdutoReco(ocId);
   if (r.val === 'excluir') {
     if (o.produtos.length === 1 && o.natureza === 'Recomendação') return aviso('Não é possível tirar', 'Uma Recomendação precisa de pelo menos um produto. Para tirar tudo, abra a ocorrência e apague-a.');
-    if (!await confirma('Tirar da recomendação', `Tirar ${pr0 ? pr0.nome : 'este produto'} da ocorrência Nº ${o.numero}? O cadastro do produto continua em Produtos.`, 'Tirar', 1)) return;
-    o.produtos.splice(idx, 1); await salvar('ocorrencia', o); toast('Produto tirado da ocorrência.'); return rerender();
+    if (!await confirma('Excluir produto', `Tem certeza que quer excluir ${pr0 ? pr0.nome : 'este produto'} da ocorrência Nº ${o.numero}? O cadastro do produto continua em Produtos.`, 'Excluir', 1)) return;
+    o.produtos.splice(idx, 1); await salvar('ocorrencia', o); toast(`${pr0 ? pr0.nome : 'Produto'} excluído da ocorrência Nº ${o.numero}.`); return rerender();
   }
   const d = r.dados, p = pega('produto', x.produto_id);
   const mudouCad = await salvarCadastroProduto(p, d);
@@ -2536,18 +2702,18 @@ function quadroRealizado(pl, tpsCult) {
   const cols = Object.keys(grupos).sort(), ref = referenciaPlantio(FRC.talhao ? tpsCult.filter(x => x.id === FRC.talhao) : tpsCult);
   // DEA no cabeçalho só com um talhão escolhido: dias desde a aplicação realizada anterior
   const antReal = ci => { if (!FRC.talhao || !grupos[cols[ci]].some(o => o.situacao === 'Fechada')) return ''; for (let j = ci - 1; j >= 0; j--) if (grupos[cols[j]].some(o => o.situacao === 'Fechada')) return cols[j]; return ''; };
-  return `<section class="card"><div class="cab"><h2>Realizado · ${esc(nomeItem(FRC.cultura))}</h2><div class="nota">${oc.length} recomendação(ões)</div></div>${faixaPlantio(ref, tpsCult)}<div class="quadro">${cols.map((k, ci) => { const g = grupos[k].sort((a, b) => a.numero - b.numero);
+  return `<section class="card"><div class="cab"><h2>Realizado · ${esc(nomeItem(FRC.cultura))}</h2><div class="nota">${oc.length} recomendação(ões)</div></div>${faixaPlantio(ref, FRC.talhao ? tpsCult.filter(x => x.id === FRC.talhao) : tpsCult)}<div class="quadro">${cols.map((k, ci) => { const g = grupos[k].sort((a, b) => a.numero - b.numero);
     return `<div class="coluna"><div class="col-cab"><div class="col-titulo">${cabData(k, [...new Set(g.map(o => estTxt(o)).filter(Boolean))].join(', '), ref.data, antReal(ci), g.some(o => o.situacao === 'Fechada') ? Math.max(difDias(k, hojeISO()), 0) : null)}</div></div><div class="col-corpo">
     ${g.map(o => [...(o.produtos || [])].sort((a, b) => porClasse(a.produto_id, b.produto_id)).map(x => { const pr = pegaMesmoApagado('produto', x.produto_id), apl = o.situacao === 'Fechada';
       const dose = apl && x.dose_apl != null ? x.dose_apl : x.dose_rec;
-      return cartaoProduto(pr, `${fdose(dose) || '—'} ${esc(x.unidade_dose || unidadeDose(pr))}`, `<em>Nº ${o.numero} · ${apl ? 'aplicado' : 'aberta'}</em>`, `data-rcp="${o.id}|${o.produtos.indexOf(x)}" title="Editar produto, dose ou unidade" style="${apl ? '' : 'border-style:dashed'}"`); }).join('') + `<button type="button" class="add-prod" data-addoc="${o.id}" title="Acrescentar produto na ocorrência Nº ${o.numero}">+ Produto <small>Nº ${o.numero}</small></button>`).join('')}
-  </div></div>`; }).join('')}</div>${tabelaDapDea(FRC.talhao ? tpsCult.filter(x => x.id === FRC.talhao) : tpsCult)}<div class="nota">A evolução dos estádios de cada talhão fica na guia <a href="#estadios">Estádios</a>.</div></section>`;
+      return cartaoProduto(pr, `${fdose(dose) || '—'} ${esc(x.unidade_dose || unidadeDose(pr))}`, '', `data-rcp="${o.id}|${o.produtos.indexOf(x)}" title="Nº ${o.numero} · ${apl ? 'aplicado' : 'aberta'} — tocar para editar" style="${apl ? '' : 'border-style:dashed'}"`); }).join('') + `<button type="button" class="add-prod" data-addoc="${o.id}" title="Acrescentar produto na ocorrência Nº ${o.numero}">+ Produto <small>Nº ${o.numero}</small></button>`).join('')}
+  </div></div>`; }).join('')}</div>${tabelaDapDea(FRC.talhao ? tpsCult.filter(x => x.id === FRC.talhao) : tpsCult)}<div class="nota">A evolução dos estágios de cada talhão fica na guia <a href="#estadios">Estágios</a>.</div></section>`;
 }
 
-// ---------- guia Estádios: todos os talhões juntos ----------
+// ---------- guia Estágios: todos os talhões juntos ----------
 const FES = { plano: '', cultura: '' };
 function faseEstadio(o) { return !o ? '' : (o.estadio_r || /^R/.test(o.estadio)) ? 'rep' : /^V(E|C)/.test(o.estadio) ? 'emer' : 'veg'; }
-// estádio atual = o mais avançado já registrado (o estádio não volta); R manda sobre V; empate: o registro mais recente
+// estágio atual = o mais avançado já registrado (o estágio não volta); R manda sobre V; empate: o registro mais recente
 function ordemEstadio(e) { const m = String(e || '').match(/^(VE|VC|V(\d+)|R(\d)(?:\.(\d))?)/); if (!m) return -1; return m[1] === 'VE' ? 0 : m[1] === 'VC' ? 1 : m[2] ? 1 + +m[2] : 100 + +m[3] * 10 + +(m[4] || 0); }
 function ultimoRegistroEstadio(tp) {
   const ord = x => Math.max(ordemEstadio(x.estadio), x.estadio_r ? ordemEstadio(x.estadio_r) : -1) * 1000 + ordemEstadio(x.estadio);
@@ -2560,7 +2726,8 @@ TELAS.estadios = main => {
   const pl = pega('plano', FES.plano), tps = pl ? talhoesPlano(pl.id) : [];
   const culturas = [...new Set(tps.map(x => x.cultura_id).filter(Boolean))].sort((a, b) => nomeItem(a).localeCompare(nomeItem(b), 'pt-BR'));
   if (!culturas.includes(FES.cultura)) FES.cultura = culturas.includes(FRC.cultura) ? FRC.cultura : culturas[0] || '';
-  const tpsCult = tps.filter(x => x.cultura_id === FES.cultura), hoje = hojeISO();
+  // talhões na ordem de plantio (mais antigo primeiro, da esquerda para a direita); sem data de plantio vão para o fim
+  const tpsCult = tps.filter(x => x.cultura_id === FES.cultura).sort((a, b) => (plantioTP(a) || '9999').localeCompare(plantioTP(b) || '9999') || nomeTalhao(a.talhao_id).localeCompare(nomeTalhao(b.talhao_id), 'pt-BR')), hoje = hojeISO();
   let corpo;
   if (!planos.length) corpo = '<div class="card vazio">Ainda não há plano de safra. Crie um em Safra → Plano de safra.</div>';
   else if (!tpsCult.length) corpo = '<div class="card vazio">Os talhões deste plano ainda não têm cultura. Abra o plano e informe a cultura de cada talhão.</div>';
@@ -2570,22 +2737,24 @@ TELAS.estadios = main => {
       const pl0 = plantioTP(tp), o = ultimoRegistroEstadio(tp), f = faseEstadio(o), dv = o ? difDias(o.data_ocorrencia, hoje) : null;
       return `<div class="est-card ${f || 'sem'}"><div class="est-topo"><b>${esc(nomeTalhao(tp.talhao_id).replace(/^.*?[–-]\s*/, ''))}</b><small>${farea(tp.area_plantada)} ha</small></div>
         <div class="est-atual">${o ? esc(estTxt(o)) : '—'}</div>
-        <div class="est-fase">${o ? nomeFase[f] : 'Sem estádio registrado'}</div>
+        <div class="est-fase">${o ? nomeFase[f] : 'Sem estágio registrado'}</div>
         <dl><div><dt>Plantio</dt><dd>${pl0 ? fdata(pl0).slice(0, 5) : '—'}</dd></div><div><dt>Hoje</dt><dd>${pl0 ? difDias(pl0, hoje) + ' DAP' : '—'}</dd></div>
         <div><dt>Visto em</dt><dd class="${dv != null && dv > 7 ? 'atrasado' : ''}">${o ? `${fdata(o.data_ocorrencia).slice(0, 5)} <small>(há ${dv} d)</small>` : '—'}</dd></div></dl>
-        <button type="button" class="btn sec" data-vist1="${tp.id}" title="Registrar estádio deste talhão">+ Estádio</button></div>`;
+        <button type="button" class="btn sec" data-vist1="${tp.id}" title="Registrar estágio deste talhão">+ Estágio</button></div>`;
     }).join('');
-    corpo = `<section class="card"><div class="cab"><h2>Estádio atual · ${esc(nomeItem(FES.cultura))}</h2><div class="nota">${tpsCult.length} talhão(ões) · ${farea(tpsCult.reduce((a, x) => a + (x.area_plantada || 0), 0))} ha</div></div>
+    corpo = `<section class="card"><div class="cab"><h2>Estágio atual · ${esc(nomeItem(FES.cultura))}</h2><div class="nota">${tpsCult.length} talhão(ões) · ${farea(tpsCult.reduce((a, x) => a + (x.area_plantada || 0), 0))} ha</div></div>
       <div class="est-grade">${cards}</div>
-      <div class="nota">"Visto em" fica em laranja quando a última vistoria passou de 7 dias. O estádio mostrado é o mais avançado já registrado (vistoria ou recomendação), porque o estádio não volta.</div></section>
-      <section class="card">${tabelaEstadios(tpsCult).replace('id="rc-vist">+ Registrar estádios (vistoria)', 'id="rc-vist">+ Registrar estádios de todos os talhões')}</section>`;
+      <div class="nota">"Visto em" fica em laranja quando a última vistoria passou de 7 dias. O estágio mostrado é o mais avançado já registrado (vistoria ou recomendação), porque o estágio não volta.</div></section>
+      <section class="card">${tabelaEstadios(tpsCult).replace('id="rc-vist">+ Registrar estágios (vistoria)', 'id="rc-vist">+ Registrar estágios de todos os talhões')}</section>`;
   }
-  main.innerHTML = topo('Safra', 'Estádios') + `<section class="card filtros-reco"><div class="filtros-linha">
+  main.innerHTML = topo('Safra', 'Estágios') + `<section class="card filtros-reco"><div class="filtros-linha">
     ${campo('Plano', `<select id="es-plano">${opts(planos.map(p => ({ v: p.id, t: nomePlano(p) })), FES.plano, planos.length ? null : '— nenhum plano —')}</select>`)}
     ${campo('Cultura', `<select id="es-cult">${opts(culturas.map(c => ({ v: c, t: nomeItem(c) })), FES.cultura, culturas.length ? null : '—')}</select>`)}</div></section>${corpo}`;
   $('#es-plano').onchange = e => { FES.plano = e.target.value; FES.cultura = ''; rerender(); };
   $('#es-cult').onchange = e => { FES.cultura = e.target.value; rerender(); };
   const bv = $('#rc-vist'); if (bv) bv.onclick = () => registrarVistoria(pl, tpsCult);
+  // tocar (ou passar o mouse) numa linha realça o talhão, como em Vincular ocorrência
+  $$('.bl-lin').forEach(l => l.addEventListener('click', e => { if (e.target.closest('.bl')) return; const on = l.classList.contains('on'); $$('.bl-lin.on').forEach(x => x.classList.remove('on')); if (!on) l.classList.add('on'); }));
   $$('[data-vist1]').forEach(b => b.onclick = () => registrarVistoria(pl, tpsCult.filter(x => x.id === b.dataset.vist1)));
   $$('[data-iroc]').forEach(b => b.onclick = () => ir('ocorrencias', b.dataset.iroc));
 };
@@ -2603,7 +2772,7 @@ function aplicacoesPlanejadas(planoId, talhoes) {
 async function importarDoPrograma(o) {
   const lista = aplicacoesPlanejadas(o.plano_id, o.talhoes); if (!lista.length) return false;
   const hoje = hojeISO(), prox = lista.findIndex(x => x.ap.data >= hoje);
-  const corpo = `<div class="nota">Escolha a aplicação planejada. O estádio, a data ideal e os produtos com as doses entram nesta ocorrência; você pode ajustar antes de salvar.</div>
+  const corpo = `<div class="nota">Escolha a aplicação planejada. O estágio, a data ideal e os produtos com as doses entram nesta ocorrência; você pode ajustar antes de salvar.</div>
   <div class="lista-import">${lista.map((x, i) => `<label class="opc-import"><input type="radio" name="m-imp" value="${i}" ${i === (prox < 0 ? lista.length - 1 : prox) ? 'checked' : ''}>
     <span><b>${esc(x.ap.estadio)} · ${fdata(x.ap.data)}</b> <small>${esc(nomeItem(x.prog.cultura_id))} · ${esc(x.tals.filter(Boolean).join(', '))}</small><br><small>${x.its.slice().sort((a, b) => porClasse(a.produto_id, b.produto_id)).map(it => { const pr = pegaMesmoApagado('produto', it.produto_id); return `${esc(pr ? pr.nome : '?')} ${fdose(it.dose)} ${esc(unidadeDose(pr))}`; }).join(' · ')}</small></span></label>`).join('')}</div>
   ${(o.produtos || []).some(x => x.produto_id) ? '<div class="nota">Os produtos que já estão na ocorrência continuam; os repetidos não são duplicados.</div>' : ''}`;
@@ -2632,9 +2801,9 @@ const INDICADORES = [
   { k: 'prazo', t: '% No prazo', f: F => pct(F.filter(o => o.pontualidade && o.pontualidade !== 'Não se aplica'), o => o.pontualidade === 'No prazo'), u: '%' },
   { k: 'atraso', t: '% Em atraso', f: F => pct(F.filter(o => o.pontualidade && o.pontualidade !== 'Não se aplica'), o => o.pontualidade === 'Em atraso'), u: '%' },
   { k: 'adiant', t: '% Adiantadas', f: F => pct(F.filter(o => o.pontualidade && o.pontualidade !== 'Não se aplica'), o => o.pontualidade === 'Adiantada'), u: '%' },
-  { k: 'semimp', t: '% Sem impacto', f: F => pct(F.filter(o => o.impacto), o => o.impacto === 'Sem impacto'), u: '%' },
-  { k: 'altoimp', t: '% Alto impacto', f: F => pct(F.filter(o => o.impacto), o => o.impacto === 'Alto impacto'), u: '%' },
-  { k: 'neg', t: '% Consequência desfavorável, grave ou severa', f: F => pct(F.filter(o => o.consequencia), o => NEG.includes(o.consequencia)), u: '%' },
+  { k: 'semimp', t: '% Impacto não se aplica', f: F => pct(F.filter(o => o.impacto), o => o.impacto === 'Não se aplica'), u: '%' },
+  { k: 'altoimp', t: '% Impacto alto', f: F => pct(F.filter(o => o.impacto), o => o.impacto === 'Alto'), u: '%' },
+  { k: 'neg', t: '% Consequência desfavorável, grave ou severa', f: F => pct(F.filter(o => temValor(o.consequencia)), o => NEG.includes(o.consequencia)), u: '%' },
   { k: 'dreal', t: 'Dias médios até a realização', f: F => media(F.filter(o => o.data_real).map(o => difDias(o.data_ocorrencia, o.data_real))), u: ' dias' },
   { k: 'dfech', t: 'Dias médios até o fechamento', f: F => media(F.filter(o => o.data_fechamento).map(o => difDias(o.data_ocorrencia, o.data_fechamento))), u: ' dias' },
   { k: 'datr', t: 'Atraso médio (realizadas após a data ideal)', f: F => media(F.filter(o => o.data_real && o.data_ideal && o.data_real > o.data_ideal).map(o => difDias(o.data_ideal, o.data_real))), u: ' dias' },
@@ -2685,16 +2854,16 @@ TELAS.painel = main => {
   const escolhidos = CONFIG.indicadores || ['atend', 'prazo', 'altoimp', 'dreal'];
   const linhaOc = (o, extra) => `<tr class="clic" onclick="ir('ocorrencias','${o.id}')"><td>${o.numero}</td><td>${esc(o.natureza)}</td><td>${esc(nomeProdutor(produtorOc(o)))}</td><td>${esc(talhoesOcTexto(o))}</td><td>${esc((o.descricao || '').slice(0, 60))}</td><td>${esc(o.grau || '—')}</td><td>${fdata(o.data_ideal)}</td><td>${extra(o)}</td></tr>`;
   const cab = `<thead><tr><th>Nº</th><th>Natureza</th><th>Produtor</th><th>Talhões</th><th>Descrição</th><th>Grau</th><th>Data ideal</th><th></th></tr></thead>`;
-  main.innerHTML = topo('Início', 'Painel de pendências', `<button class="btn" onclick="ED=null;NOVA_OC=null;ir('ocorrencias','nova')">+ Nova ocorrência</button>`) + guiaInicial() + `
+  main.innerHTML = topo('Início', 'Painel de pendências') + guiaInicial() + `
   <section class="card"><div class="filtros-painel">
   ${campo('Natureza', `<select id="pn-nat">${optsFixas(NATUREZAS, FPN.natureza, 'Todas')}</select>`)}${campo('Produtor', `<select id="pn-prod">${optsProdutores(FPN.produtor, 'Todos', false)}</select>`)}
   ${campo('Ano · Safra', `<select id="pn-as">${opts(anosSafras, FPN.anosafra, 'Todos')}</select>`)}${campo('Fazenda', `<select id="pn-faz">${opts(todos('fazenda').sort(porNome).map(f => ({ v: f.id, t: f.nome })), FPN.fazenda, 'Todas')}</select>`)}
   ${campo('Ordenar por', `<select id="pn-ord">${optsFixas(['Atraso', 'Grau'], FPN.ordem, null)}</select>`)}</div></section>
   <div class="tiles" style="margin:18px 0">
-   <div class="tile verde"><div class="l">Abertas</div><div class="v">${ab.length}</div></div>
-   <div class="tile verm"><div class="l">Atrasadas</div><div class="v">${atr.length}</div></div>
-   <div class="tile amar"><div class="l">Vencem em até 7 dias</div><div class="v">${vence.length}</div></div>
-   <div class="tile"><div class="l">Fechadas nos últimos 30 dias</div><div class="v">${f30.length}</div></div></div>
+   <button type="button" class="tile verde tile-ir" data-pn="Abertas" title="Ver as abertas em Ocorrências"><div class="l">Abertas</div><div class="v">${ab.length}</div></button>
+   <button type="button" class="tile verm tile-ir" data-pn="Atrasadas" title="Ver as atrasadas em Ocorrências"><div class="l">Atrasadas</div><div class="v">${atr.length}</div></button>
+   <button type="button" class="tile amar tile-ir" data-pn="Vencem em até 7 dias" title="Ver em Ocorrências"><div class="l">Vencem em até 7 dias</div><div class="v">${vence.length}</div></button>
+   <button type="button" class="tile tile-ir" data-pn="Fechadas nos últimos 30 dias" title="Ver em Ocorrências"><div class="l">Fechadas nos últimos 30 dias</div><div class="v">${f30.length}</div></button></div>
   <div class="ficha" style="gap:18px">
   <section class="card"><h2>Atrasadas (${atr.length})</h2>${atr.length ? `<table class="t">${cab}<tbody>${atr.map(o => linhaOc(o, x => `<span class="badge b-verm">${diasAtraso(x)} d</span>`)).join('')}</tbody></table>` : '<div class="nota">Nenhuma ocorrência atrasada.</div>'}</section>
   <section class="card"><h2>Vencem em até 7 dias (${vence.length})</h2>${vence.length ? `<table class="t">${cab}<tbody>${vence.map(o => linhaOc(o, x => { const d = difDias(hoje, x.data_ideal); return `<span class="badge b-amar">${d === 0 ? 'hoje' : 'em ' + d + ' d'}</span>`; })).join('')}</tbody></table>` : '<div class="nota">Nada vence nos próximos 7 dias.</div>'}</section>
@@ -2705,6 +2874,7 @@ TELAS.painel = main => {
    <div class="nota">Calculado só sobre as ocorrências fechadas, respeitando os filtros acima. Até 6 indicadores.</div></section></div>`;
   const liga = (id, k) => $('#' + id).onchange = e => { FPN[k] = e.target.value; rerender(); };
   liga('pn-nat', 'natureza'); liga('pn-prod', 'produtor'); liga('pn-as', 'anosafra'); liga('pn-faz', 'fazenda'); liga('pn-ord', 'ordem');
+  $$('[data-pn]').forEach(b => b.onclick = () => irOcorrenciasPainel(b.dataset.pn));
   $('#pn-ind').onclick = async () => {
     const corpo = `<div style="display:flex;flex-direction:column;gap:8px">${INDICADORES.map(i => { const n = i.f(fech)[1]; return `<label class="chk" style="${n ? '' : 'opacity:.5'}"><input type="checkbox" data-ik="${i.k}" ${escolhidos.includes(i.k) ? 'checked' : ''} ${n ? '' : 'disabled'}> ${esc(i.t)} ${n ? '' : '<small>(sem dados)</small>'}</label>`; }).join('')}</div><div class="nota">Escolha até 6. Indicadores sem dados ficam desabilitados.</div>`;
     const r = await modal('Indicadores de desempenho', corpo, [{ txt: 'Salvar', val: true }, { txt: 'Cancelar', val: false, cls: 'sec' }], {
