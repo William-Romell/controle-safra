@@ -898,7 +898,7 @@ async function migrar() {
   await garantirUnidadesUsadas();
   if (!feitas.includes('unidades_produto_na_lista')) {
     feitas.push('unidades_produto_na_lista'); const mud2 = [], tem = new Set(todos('lista', r => r.lista === 'unidade').map(r => chaveNome(r.nome)));
-    const nomes = ['Lt', 'kg', 'mL', 'g', 'sementes', ...todos('lista', r => r.lista === 'unidade_produto').map(r => r.nome), ...todos('produto').map(p => p.unidade)].filter(Boolean);
+    const nomes = ['Lt', 'kg', 'mL', 'gr', 'sementes', ...todos('lista', r => r.lista === 'unidade_produto').map(r => r.nome), ...todos('produto').map(p => p.unidade)].filter(Boolean);
     nomes.forEach(nome => { if (tem.has(chaveNome(nome))) return; tem.add(chaveNome(nome)); mud2.push({ t: 'lista', obj: { id: idInicial('unidade', nome), criado_em: agoraISO(), lista: 'unidade', nome, status: 'Ativo' } }); });
     if (mud2.length) await salvarVarios(mud2);
     for (const r of todos('lista', r => r.lista === 'unidade_produto')) await paraLixeira('lista', r.id);
@@ -914,9 +914,9 @@ async function migrar() {
   if (feitas.length !== (CONFIG.listas_semeadas || []).length) { CONFIG.listas_semeadas = feitas; await salvarConfig(); }
   await trocarLporLt();
 }
-// litro sempre como "Lt" (nunca "L"): L → Lt, L/ha → Lt/ha, g/L → g/Lt; mL fica como está.
+// litro sempre como "Lt" e grama sempre como "gr": L → Lt, L/ha → Lt/ha, g → gr, g/ha → gr/ha; mL e kg ficam como estão.
 // Roda a cada abertura, depois de sincronizar e de importar, então um "L" que chegue de outro aparelho é trocado também.
-const paraLt = t => typeof t === 'string' ? t.replace(/(^|[^A-Za-z])L(?![A-Za-z])/g, '$1Lt') : t;
+const paraLt = t => typeof t === 'string' ? t.replace(/(^|[^A-Za-z])L(?![A-Za-z])/g, '$1Lt').replace(/(^|[^A-Za-z])g(?![A-Za-z])/g, '$1gr') : t;
 async function trocarLporLt() {
   let n = 0;
   for (const lista of ['unidade', 'unidade_cap']) for (const r of todos('lista', x => x.lista === lista)) {
@@ -1184,6 +1184,39 @@ async function editarContrato(t, c) {
 
 /* ================= PRODUTOS ================= */
 function ehSemente(classe) { return norm(classe) === 'semente'; }
+// produto cadastrado em dobro (ex.: Aurora EC e Aurora 400): junta os dois num só.
+// Tudo que usava o que sai (recomendações, ocorrências, programas) passa a usar o que fica; o que sai vai para a lixeira.
+async function juntarProdutos(saiId, ficaId) {
+  const m = { [saiId]: ficaId }, fica = pega('produto', ficaId), mud = [];
+  for (const t of TABELAS) for (const r of MEM[t].values()) { if (r.id === saiId) continue; const c = JSON.parse(JSON.stringify(r)); if (!trocarRefs(c, m)) continue;
+    if (t === 'ocorrencia') (c.produtos || []).forEach(z => { if (z.produto_id === ficaId && !z.unidade_fixa && fica.unidade !== 'sementes') z.unidade_dose = unidadeDose(fica); });
+    mud.push({ t, obj: c }); }
+  if (mud.length) await salvarVarios(mud); await paraLixeira('produto', saiId); return mud.length;
+}
+async function juntarProdutoTela(r) {
+  const k = chaveProduto(r.nome), pal = norm(r.nome).split(/\s+/)[0];
+  const outros = todos('produto', x => x.id !== r.id).map(x => ({ x, peso: chaveProduto(x.nome) === k ? 0 : norm(x.nome).split(/\s+/)[0] === pal ? 1 : 2 }))
+    .sort((a, b) => a.peso - b.peso || a.x.nome.localeCompare(b.x.nome, 'pt-BR'));
+  if (!outros.length) { toast('Não há outro produto para juntar.', 1); return null; }
+  const rot = x => `${x.nome} · ${x.classe || 'sem classe'} · ${x.unidade || '—'} · ${usosProduto(x.id)} uso(s)`;
+  const corpo = `<div class="nota">Use quando o mesmo produto foi cadastrado duas vezes. As recomendações, ocorrências e programas dos dois passam a ficar num cadastro só.</div>
+  ${campo('Juntar "' + esc(r.nome) + '" com', `<select id="m-jp">${outros.map(o => `<option value="${o.x.id}">${esc(rot(o.x))}${o.peso < 2 ? ' (parecido)' : ''}</option>`).join('')}</select>`)}
+  <div class="campo"><label>Qual cadastro fica?</label><div style="display:flex;flex-direction:column;gap:6px">
+  <label class="chk"><input type="radio" name="m-fica" value="este" checked> <span id="m-fica-este">${esc(rot(r))}</span></label>
+  <label class="chk"><input type="radio" name="m-fica" value="outro"> <span id="m-fica-outro"></span></label></div></div><div class="nota" id="m-jp-aviso"></div>`;
+  const res = await modal('Juntar produtos', corpo, [{ txt: 'Juntar', val: true }, { txt: 'Cancelar', val: false, cls: 'sec' }], {
+    onAbrir: m => { const padrao = () => { const o = $('#m-jp', m).value; $(`input[name="m-fica"][value="${usosProduto(o) > usosProduto(r.id) ? 'outro' : 'este'}"]`, m).checked = true; }; // fica, por padrão, o mais usado
+      const u = () => { const o = pega('produto', $('#m-jp', m).value); $('#m-fica-outro', m).textContent = rot(o);
+      $('#m-jp-aviso', m).textContent = o.unidade !== r.unidade ? `Atenção: as unidades são diferentes (${r.unidade} e ${o.unidade}). As doses ficam com o mesmo número e passam para a unidade do cadastro que fica. Confira as doses depois.` : ''; };
+      $('#m-jp', m).onchange = () => { u(); padrao(); }; u(); padrao(); },
+    coletar: m => ({ outro: $('#m-jp', m).value, fica: $('input[name="m-fica"]:checked', m).value })
+  });
+  if (!res) return null;
+  const ficaId = res.dados.fica === 'este' ? r.id : res.dados.outro, saiId = ficaId === r.id ? res.dados.outro : r.id;
+  const fica = pega('produto', ficaId), sai = pega('produto', saiId);
+  if (!await confirma('Juntar produtos', `"${sai.nome}" sai do cadastro e tudo que o usa (${usosProduto(saiId)} registro(s)) passa a usar "${fica.nome}". Confirma?`, 'Juntar')) return null;
+  const n = await juntarProdutos(saiId, ficaId); toast(`"${sai.nome}" juntado com "${fica.nome}" (${n} registro(s)).`); return ficaId;
+}
 function usosProduto(id) { return todos('ocorrencia', o => (o.produtos || []).some(x => x.produto_id === id)).length + todos('programa', g => (g.itens || []).some(x => x.produto_id === id)).length; }
 TELAS.produtos = (main, p) => {
   const f = FILTRO.pdt, sel = p[0];
@@ -1205,7 +1238,7 @@ function unidadesProduto(classeId) {
   let l = todos('lista', r => r.lista === 'unidade' && r.status !== 'Inativo').map(r => r.nome).filter(Boolean);
   if (!l.length) l = ['Lt', 'kg', 'sementes'];
   if (!ehSemente(classeId)) l = l.filter(n => n !== 'sementes');
-  const ordem = ['Lt', 'kg', 'mL', 'g', 'sementes'], pos = n => { const i = ordem.indexOf(n); return i < 0 ? 99 : i; };
+  const ordem = ['Lt', 'kg', 'mL', 'gr', 'sementes'], pos = n => { const i = ordem.indexOf(n); return i < 0 ? 99 : i; };
   return [...new Set(l)].sort((a, b) => pos(a) - pos(b) || a.localeCompare(b, 'pt-BR'));
 }
 // unidade da dose a partir da unidade do produto: "L" → "L/ha"; uma unidade que já traz "/" (ex.: "mL/100 kg sem.") fica como está
@@ -1250,9 +1283,9 @@ function fichaProduto(r) {
   <div style="border-top:1px solid #EEF2EF;padding-top:12px;display:flex;flex-direction:column;gap:8px"><h3>Embalagens</h3>
   <table class="t" style="max-width:640px"><thead><tr><th>Tipo</th><th>Quantidade</th><th>Unidade</th><th></th></tr></thead><tbody id="d-embs">${linhasEmbalagem(r)}</tbody></table>
   <div><button type="button" class="mini" id="d-addemb">+ Adicionar embalagem</button></div>
-  <div class="nota">Unidades só em L ou kg; "sementes" só para a classe Semente. A caixa não conta: CX 4x5 L = Galão 5 L. Granel não tem quantidade.</div></div>
+  <div class="nota">Unidades só em Lt ou kg; "sementes" só para a classe Semente. A caixa não conta: CX 4x5 Lt = Galão 5 Lt. Granel não tem quantidade.</div></div>
   <div class="nota">${r.id ? `Usado em ${usosProduto(r.id)} ocorrência(s). ` : ''}Não pode haver dois produtos com o mesmo nome comercial.</div>
-  <div class="linha"><button class="btn" id="d-salvar">Salvar</button>${r.id ? '<button class="btn perigo" id="d-apagar">Apagar</button>' : ''}</div></section>`;
+  <div class="linha"><button class="btn" id="d-salvar">Salvar</button>${r.id ? '<button class="btn sec" id="d-juntar">Juntar com outro produto</button><button class="btn perigo" id="d-apagar">Apagar</button>' : ''}</div></section>`;
 }
 function ligarProduto(r) {
   const lerEmb = () => $$('[data-emb]').forEach(el => { const e = r._emb[+el.dataset.emb]; const k = el.dataset.k; e[k] = k === 'qtd' ? pnum(el.value) : el.value; });
@@ -1282,10 +1315,12 @@ function ligarProduto(r) {
       if (!(e.qtd > 0)) return toast('Informe a quantidade de todas as embalagens.', 1);
       if (!unsOk.includes(e.unidade)) return toast('Unidade de embalagem inválida para esta classe.', 1);
     }
-    const emb = r._emb; delete r._emb;
+    const emb = r._emb; delete r._emb; const unAntiga = r.id ? (pega('produto', r.id) || {}).unidade : null;
     Object.assign(r, { nome, classe, classe_id: undefined, fabricante_id: val('d-fab'), unidade: un, status: val('d-status'), validade: val('d-val'), ph, embalagens: emb });
-    await salvar('produto', r); sujo = false; toast('Produto salvo.'); ir('produtos', r.id);
+    await salvar('produto', r); const k = unAntiga && unAntiga !== un ? await propagarUnidadeProduto(r) : 0;
+    sujo = false; toast(k ? `Produto salvo. Unidade da dose trocada em ${k} recomendação(ões).` : 'Produto salvo.'); ir('produtos', r.id);
   };
+  const jt = $('#d-juntar'); if (jt) jt.onclick = async () => { const fim = await juntarProdutoTela(r); if (fim) { sujo = false; ir('produtos', fim); } };
   const ap = $('#d-apagar'); if (ap) ap.onclick = async () => {
     const nOc = todos('ocorrencia', o => (o.produtos || []).some(x => x.produto_id === r.id)).length, nPg = todos('programa', g => (g.itens || []).some(x => x.produto_id === r.id)).length;
     if (nOc + nPg) {
@@ -2802,13 +2837,17 @@ function graficoEstadios(tps, marcos) {
   return `<div class="evo-v">${vert}</div><div class="evo-v-leg">${leg}</div><div class="evo">${linhas}<div class="evo-eixo">${ticks.map(t => `<span style="left:${x(t)}">${t}</span>`).join('')}</div><div class="evo-leg"><span><i class="veg"></i>Vegetativo (VE, VC, V1…)</span><span><i class="rep"></i>Reprodutivo (mesmo com vegetativo junto): a linha fica laranja a partir daí</span><span>DAP dentro da ficha, embaixo do estágio · "+12 d" = dias desde o estágio anterior · em azul: dias da última avaliação até hoje · azul = plantio e hoje</span></div></div>`;
 }
 // editar um produto direto do quadro de recomendações (troca de produto, dose, unidade ou exclusão)
-const UNIDADES_DOSE = ['Lt/ha', 'mL/ha', 'kg/ha', 'g/ha', 't/ha', 'mL/kg sem.', 'g/kg sem.', 'mL/100 kg sem.', 'sementes/m', 'sementes/ha'];
+const UNIDADES_DOSE = ['Lt/ha', 'mL/ha', 'kg/ha', 'gr/ha', 't/ha', 'mL/kg sem.', 'gr/kg sem.', 'mL/100 kg sem.', 'sementes/m', 'sementes/ha'];
+// unidade do produto trocada (em Produtos ou nas Recomendações): a unidade da dose acompanha em todas as recomendações
+async function propagarUnidadeProduto(p) { const mud = [];
+  todos('ocorrencia', y => (y.produtos || []).some(z => z.produto_id === p.id && !z.unidade_fixa)).forEach(y => { y.produtos.forEach(z => { if (z.produto_id === p.id && !z.unidade_fixa) z.unidade_dose = unidadeDose(p); }); mud.push({ t: 'ocorrencia', obj: y }); });
+  if (mud.length) await salvarVarios(mud); return mud.length; }
 // grava nome/classe/unidade do produto vindos das janelas de Recomendações (Planejado e Realizado)
 async function salvarCadastroProduto(p, d) {
   if (!p || (p.nome === d.nome && p.classe === d.classe && p.unidade === d.unidade)) return false;
   const mudouUn = p.unidade !== d.unidade, usos = todos('ocorrencia', y => (y.produtos || []).some(z => z.produto_id === p.id)).length;
   Object.assign(p, { nome: d.nome, classe: d.classe, unidade: d.unidade }); await salvar('produto', p);
-  if (mudouUn) { const mud = []; todos('ocorrencia', y => (y.produtos || []).some(z => z.produto_id === p.id && !z.unidade_fixa)).forEach(y => { y.produtos.forEach(z => { if (z.produto_id === p.id && !z.unidade_fixa) z.unidade_dose = unidadeDose(p); }); mud.push({ t: 'ocorrencia', obj: y }); }); if (mud.length) await salvarVarios(mud); }
+  if (mudouUn) await propagarUnidadeProduto(p);
   toast(`Cadastro de ${p.nome} atualizado (${usos} ocorrência(s) usam este produto).`); return true;
 }
 function htmlCadastroProduto(pr0) {
