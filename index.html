@@ -453,7 +453,7 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
-const DBNOME = 'ControleSafra', VERSAO_APP = '3.7';
+const DBNOME = 'ControleSafra', VERSAO_APP = '3.8';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -929,7 +929,7 @@ async function iniciar() {
   try { await migrar(); } catch (e) { console.error(e); }
   try { await aplicarPacoteEmbutido(); } catch (e) { console.error(e); }
   render();
-  try { const el = document.getElementById('pacote-inicial'); if (el && el.textContent.trim()) await limparOutrosProdutores(JSON.parse(el.textContent)); } catch (e) { console.error(e); }
+  // (a limpeza "apagar os dados anteriores" do primeiro pacote era de uma vez só e não roda mais ao abrir o app)
 }
 
 'use strict';
@@ -1661,10 +1661,21 @@ async function acrescentarFaltantes(pac) {
   await carregarTudo(); CONFIG.seq_ocorrencia = n; await salvarConfig(); return falta.length;
 }
 // pacote de dados embutido no próprio arquivo: entra uma única vez neste navegador
+// produtor do pacote que já existe aqui com outro id (ex.: o mesmo produtor carregado antes por outro arquivo): não acrescenta de novo
+function produtorJaExiste(pac) {
+  const prs = pac.dados.filter(r => r._t === 'produtor' && soDig(r.cpf || ''));
+  return prs.map(r => todos('produtor', x => soDig(x.cpf) === soDig(r.cpf) && x.id !== r.id)[0]).find(Boolean) || null;
+}
+// dados embutidos no arquivo (um ou mais pacotes): cada um entra uma vez só
 async function aplicarPacoteEmbutido() {
-  const el = document.getElementById('pacote-inicial'); if (!el || !el.textContent.trim()) return;
-  let pac; try { pac = JSON.parse(el.textContent); } catch (e) { console.error(e); return; }
-  if (!pac.id) return;
+  for (const el of document.querySelectorAll('script[type="application/json"][id^="pacote-inicial"]')) {
+    if (!el.textContent.trim()) continue;
+    let pac; try { pac = JSON.parse(el.textContent); } catch (e) { console.error(e); continue; }
+    if (!pac.id) continue;
+    try { await aplicarUmPacote(pac); } catch (e) { console.error(e); }
+  }
+}
+async function aplicarUmPacote(pac) {
   const ja = pac.dados.filter(r => r._t !== 'config' && TABELAS.includes(r._t) && MEM[r._t].has(r.id)).length // já carregado antes (por este arquivo ou pelo .json)
     || (pac.manter_produtor && todos('produtor', x => soDig(x.cpf) === pac.manter_produtor.cpf).length); // ou o produtor já existe: não duplica
   if (ja && !(CONFIG.pacotes || []).includes(pac.id)) { CONFIG.pacotes = [...new Set([...(CONFIG.pacotes || []), pac.id])]; await salvarConfig(); }
@@ -1676,7 +1687,10 @@ async function aplicarPacoteEmbutido() {
     const k = await acrescentarFaltantes(pac); if (k) setTimeout(() => toast(`${k} registro(s) novo(s) do pacote carregado(s).`), 600);
     return;
   }
-  await acrescentarPacote(pac, true); setTimeout(() => toast(`${pac.titulo || 'Dados'}: carregados.`), 600);
+  const outro = produtorJaExiste(pac);
+  if (outro) { setTimeout(() => toast(`${pac.titulo || 'Pacote'}: ${outro.nome} já está cadastrado aqui (carregado por outro arquivo). Nada foi acrescentado.`, 1), 900); return; }
+  await acrescentarPacote(pac, true); CONFIG.pacotes = [...new Set([...(CONFIG.pacotes || []), pac.id])]; await salvarConfig();
+  setTimeout(() => toast(`${pac.titulo || 'Dados'}: carregados.`), 600);
 }
 async function importarCopia(arq) {
   let pac; try { pac = JSON.parse(await arq.text()); } catch (e) { return aviso('Arquivo inválido', 'Não foi possível ler o arquivo.'); }
@@ -1690,6 +1704,7 @@ async function importarCopia(arq) {
   if (pac.modo === 'juntar' && pac.id && ((CONFIG.pacotes || []).includes(pac.id) || pac.dados.some(r => TABELAS.includes(r._t) && r._t !== 'lista' && MEM[r._t].has(r.id)))) { // pacote já carregado: só o que falta
     const k = await acrescentarFaltantes(pac); return aviso('Pacote já carregado', k ? `${k} registro(s) novo(s) acrescentado(s). O restante já estava aqui.` : 'Todos os registros deste pacote já estão aqui. Nada foi alterado.');
   }
+  if (pac.modo === 'juntar' && produtorJaExiste(pac)) return aviso('Produtor já cadastrado', `${produtorJaExiste(pac).nome} já está cadastrado aqui (com o mesmo CPF), carregado por outro arquivo. Para não duplicar, nada foi acrescentado.`);
   if (pac.modo === 'juntar') { // pacote de dados para ACRESCENTAR (não apaga nada do que já existe)
     if (!await confirma('Acrescentar dados', `${pac.titulo || 'Pacote de dados'}\n\nConteúdo:\n${resumo}\n\nEstes registros serão ACRESCENTADOS aos ${atual} que você já tem. Nada será apagado. Deseja continuar?`, 'Acrescentar')) return;
     await acrescentarPacote(pac); ir('painel'); await limparOutrosProdutores(pac); return;
