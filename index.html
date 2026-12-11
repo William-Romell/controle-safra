@@ -466,7 +466,7 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
-const DBNOME = 'ControleSafra', VERSAO_APP = '4.5';
+const DBNOME = 'ControleSafra', VERSAO_APP = '4.6';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -971,7 +971,7 @@ async function iniciar() {
 }
 
 'use strict';
-const FILTRO = { prod: { busca: '', inat: false }, faz: { busca: '', inat: false, produtor: '', plano: '' }, pdt: { busca: '', classe: '', inat: false }, maq: { produtor: '', busca: '', inat: false }, fun: { produtor: '', busca: '', inat: false } };
+const FILTRO = { prod: { busca: '', inat: false }, faz: { busca: '', inat: false, produtor: '', plano: '', cultura: '', fazenda: '', talhao: '' }, pdt: { busca: '', classe: '', inat: false }, maq: { produtor: '', busca: '', inat: false }, fun: { produtor: '', busca: '', inat: false } };
 const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 const TIPOS_CONTRATO = ['Próprio', 'Arrendamento', 'Parceria'];
 
@@ -1044,29 +1044,48 @@ async function apagarProdutor(r) {
 
 /* ================= FAZENDAS E TALHÕES ================= */
 // talhões que entram no filtro Produtor → Plano de Fazendas e Talhões (null = sem filtro)
-function talhoesFiltroFaz(f) {
-  if (!f.produtor) return null;
-  const ids = new Set(), pls = todos('plano', pl => pl.produtor_id === f.produtor && (!f.plano || pl.id === f.plano)).map(pl => pl.id);
-  todos('talhao_plano', tp => pls.includes(tp.plano_id)).forEach(tp => ids.add(tp.talhao_id));
-  if (!f.plano) todos('contrato', c => c.produtor_id === f.produtor).forEach(c => ids.add(c.talhao_id));
+// ordem padrão: Produtor → Plano → Cultura → Fazenda → Talhão (os de cima limitam os de baixo)
+function talhoesFiltroFaz(f, semFazTal = false) {
+  if (!f.produtor && !f.fazenda && !f.talhao) return null;
+  let ids;
+  if (f.produtor) {
+    ids = new Set(); const pls = todos('plano', pl => pl.produtor_id === f.produtor && (!f.plano || pl.id === f.plano)).map(pl => pl.id);
+    todos('talhao_plano', tp => pls.includes(tp.plano_id) && (!f.cultura || tp.cultura_id === f.cultura)).forEach(tp => ids.add(tp.talhao_id));
+    if (!f.plano && !f.cultura) todos('contrato', c => c.produtor_id === f.produtor).forEach(c => ids.add(c.talhao_id));
+  } else ids = new Set(todos('talhao').map(t => t.id));
+  if (semFazTal) return ids;
+  if (f.fazenda) ids = new Set([...ids].filter(id => (pegaMesmoApagado('talhao', id) || {}).fazenda_id === f.fazenda));
+  if (f.talhao) ids = new Set([...ids].filter(id => id === f.talhao));
   return ids;
 }
 TELAS.fazendas = (main, p) => {
   const f = FILTRO.faz, sel = p[0];
   if (f.plano && !todos('plano', pl => pl.id === f.plano && pl.produtor_id === f.produtor).length) f.plano = '';
+  const culturasF = f.plano ? [...new Set(todos('talhao_plano', tp => tp.plano_id === f.plano).map(tp => tp.cultura_id).filter(Boolean))] : [];
+  if (f.cultura && !culturasF.includes(f.cultura)) f.cultura = '';
+  const base = talhoesFiltroFaz(f, true), fazsF = todos('fazenda', z => !base || todos('talhao', t => t.fazenda_id === z.id && base.has(t.id)).length).sort(porNome);
+  if (f.fazenda && !fazsF.some(z => z.id === f.fazenda)) f.fazenda = '';
+  const talsF = f.fazenda ? todos('talhao', t => t.fazenda_id === f.fazenda && (!base || base.has(t.id))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true })) : [];
+  if (f.talhao && !talsF.some(t => t.id === f.talhao)) f.talhao = '';
   const filtT = talhoesFiltroFaz(f), plsProd = f.produtor ? todos('plano', pl => pl.produtor_id === f.produtor).sort((a, b) => anoPl(b).localeCompare(anoPl(a))) : [];
   const lst = todos('fazenda', r => (f.inat || r.status !== 'Inativo') && bate(f, r.nome, r.municipio) && (!filtT || todos('talhao', t => t.fazenda_id === r.id && filtT.has(t.id)).length)).sort(porNome);
   const extraF = campo('Produtor', `<select id="fz-prod">${optsProdutores(f.produtor, 'Todos', false)}</select>`)
-    + campo('Plano', `<select id="fz-plano" ${f.produtor ? '' : 'disabled'}>${f.produtor ? opts(plsProd.map(pl => ({ v: pl.id, t: nomePlanoCurto(pl) })), f.plano, 'Todos') : '<option value="">Todos</option>'}</select>`);
+    + campo('Plano', `<select id="fz-plano" ${f.produtor ? '' : 'disabled'}>${f.produtor ? opts(plsProd.map(pl => ({ v: pl.id, t: nomePlanoCurto(pl) })), f.plano, 'Todos') : '<option value="">Todos</option>'}</select>`)
+    + campo('Cultura', `<select id="fz-cult" ${culturasF.length ? '' : 'disabled'}>${culturasF.length ? opts(culturasF.map(c => ({ v: c, t: nomeItem(c) })), f.cultura, 'Todas') : '<option value="">Todas</option>'}</select>`)
+    + campo('Fazenda', `<select id="fz-faz">${opts(fazsF.map(z => ({ v: z.id, t: z.nome })), f.fazenda, 'Todas')}</select>`)
+    + campo('Talhão', `<select id="fz-tal" ${f.fazenda ? '' : 'disabled'}>${f.fazenda ? opts(talsF.map(t => ({ v: t.id, t: rotTalhao(t, t.area_ha) })), f.talhao, 'Todos') : '<option value="">Todos</option>'}</select>`);
   const r = sel === 'novo' ? { status: 'Ativo', uf: '' } : pega('fazenda', sel);
   main.innerHTML = topo('Cadastros', 'Fazendas e Talhões', `<button class="btn" onclick="ir('fazendas','novo')">+ Nova fazenda</button>`) +
     `<div class="cols empilhado"><section class="lista">${filtrosLista('faz', 'Nome ou município', extraF)}
     <div class="itens">${lst.map(x => `<button class="item ${x.id === sel ? 'on' : ''}" onclick="ir('fazendas','${x.id}')"><b>${esc(x.nome)}</b> <small>· ${esc(x.municipio)}/${esc(x.uf)} · ${farea(areaFazenda(x.id))} ha${x.status === 'Inativo' ? ' · inativa' : ''}</small></button>`).join('') || '<div class="vazio">Nenhuma fazenda cadastrada.</div>'}
     </div></section><div class="ficha">${r ? fichaFazenda(r) : '<div class="card vazio">Escolha uma fazenda na lista ou clique em "+ Nova fazenda".</div>'}</div></div>`;
   ligarFiltros(main, 'faz');
-  $('#fz-prod').onchange = e => { f.produtor = e.target.value; f.plano = ''; rerender(); };
-  $('#fz-plano').onchange = e => { f.plano = e.target.value; rerender(); };
-  const vt = $('#z-vertodos'); if (vt) vt.onclick = () => { f.produtor = ''; f.plano = ''; rerender(); };
+  $('#fz-prod').onchange = e => { f.produtor = e.target.value; f.plano = ''; f.cultura = ''; f.fazenda = ''; f.talhao = ''; rerender(); };
+  $('#fz-plano').onchange = e => { f.plano = e.target.value; f.cultura = ''; f.talhao = ''; rerender(); };
+  $('#fz-cult').onchange = e => { f.cultura = e.target.value; f.talhao = ''; rerender(); };
+  $('#fz-faz').onchange = e => { f.fazenda = e.target.value; f.talhao = ''; if (f.fazenda) ir('fazendas', f.fazenda); else rerender(); };
+  $('#fz-tal').onchange = e => { f.talhao = e.target.value; rerender(); };
+  const vt = $('#z-vertodos'); if (vt) vt.onclick = () => { Object.assign(f, { produtor: '', plano: '', cultura: '', fazenda: '', talhao: '' }); rerender(); };
   if (r) {
     $('#z-uf').onchange = e => { $('#z-mun').innerHTML = optsFixas(MUNICIPIOS[e.target.value] || [], '', '— escolha o município —'); };
     $('#z-salvar').onclick = () => salvarFazenda(r);
