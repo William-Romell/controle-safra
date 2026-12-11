@@ -466,7 +466,7 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
-const DBNOME = 'ControleSafra', VERSAO_APP = '4.8';
+const DBNOME = 'ControleSafra', VERSAO_APP = '4.9';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -921,8 +921,8 @@ async function migrar() {
   }
   if (feitas.length !== (CONFIG.listas_semeadas || []).length) { CONFIG.listas_semeadas = feitas; await salvarConfig(); }
   await trocarLporLt();
-  { const m = { 'Muito favorável': 'Favorável', 'Severa': 'Grave' }, mud = []; // escala de consequência simplificada
-    for (const o of MEM.ocorrencia.values()) if (m[o.consequencia]) mud.push({ t: 'ocorrencia', obj: Object.assign(JSON.parse(JSON.stringify(o)), { consequencia: m[o.consequencia] }) });
+  { const m = { 'Muito favorável': 'Favorável', 'Severa': 'Grave' }, ma = { 'Muito urgente': 'Urgente', 'Não urgente': 'Pouco urgente' }, mud = []; // escalas simplificadas de consequência e ação
+    for (const o of MEM.ocorrencia.values()) if (m[o.consequencia] || ma[o.acao]) mud.push({ t: 'ocorrencia', obj: Object.assign(JSON.parse(JSON.stringify(o)), m[o.consequencia] ? { consequencia: m[o.consequencia] } : {}, ma[o.acao] ? { acao: ma[o.acao] } : {}) });
     if (mud.length) await salvarVarios(mud); }
 }
 // litro sempre como "Lt" e grama sempre como "gr": L → Lt, L/ha → Lt/ha, g → gr, g/ha → gr/ha; mL e kg ficam como estão.
@@ -2141,7 +2141,7 @@ const ALVOS = ['Lavoura', 'Clima', 'Operacional', 'Produtor'];
 const ABRANG = ['Um talhão', 'Vários talhões', 'Fazenda inteira', 'Plano inteiro'];
 const NSA = 'Não se aplica', temValor = v => !!v && v !== NSA; // "Não se aplica" conta como vazio em textos e indicadores
 const GRAUS = [NSA, 'Baixo', 'Médio', 'Alto'];
-const ACOES = [NSA, 'Imediata', 'Muito urgente', 'Urgente', 'Pouco urgente', 'Não urgente'];
+const ACOES = [NSA, 'Imediata', 'Urgente', 'Pouco urgente'];
 const CONSEQ = [NSA, 'Desprezível', 'Favorável', 'Desfavorável', 'Grave'];
 const ATEND = ['Atendida', 'Parcialmente atendida', 'Não atendida'];
 const PONTUAL = ['No prazo', 'Em atraso', 'Adiantada', 'Não se aplica'];
