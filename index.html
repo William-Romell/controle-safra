@@ -250,7 +250,7 @@ table.t select.sel-prod{min-width:240px}
 .cols.empilhado .item small{margin-right:6px}
 .cols.empilhado .ficha{flex:none;width:100%}
 
-/* Listas de apoio: as listas viram etiquetas clicáveis, agrupadas */
+/* Lista de Apoio: as listas viram etiquetas clicáveis, agrupadas */
 .cols.empilhado.chips .itens{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 16px;max-height:none}
 .cols.empilhado.chips .grp{width:100%;background:none;border:0;padding:6px 0 0}
 .cols.empilhado.chips .grp:first-child{padding-top:0}
@@ -258,7 +258,7 @@ table.t select.sel-prod{min-width:240px}
 .cols.empilhado.chips .item.on{border-color:var(--verde);background:var(--verde-claro)}
 .cols.empilhado.chips .item.on::before{display:none}
 .cols.empilhado.chips .item small{margin:0;color:var(--apagado)}
-/* Plano de safra: resumo, índice por fazenda e tabela agrupada */
+/* Plano Safra: resumo, índice por fazenda e tabela agrupada */
 .resumo{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,2fr);gap:0;border:1px solid var(--linha2);border-radius:12px;background:var(--sup2);overflow:hidden}
 .resumo>div{display:flex;flex-direction:column;gap:4px;padding:12px 16px;border-left:1px solid var(--linha2)}
 .resumo>div:first-child{border-left:0}
@@ -440,6 +440,13 @@ textarea.cresce{overflow:hidden;resize:vertical;min-height:72px}
 .bl-lin+.bl-lin{box-shadow:0 -3px 0 -2px #E2E2DE}.bl-lin:hover,.bl-lin.on{background:#EEF5EE;border-color:var(--verde);box-shadow:none}.bl-lin:hover+.bl-lin,.bl-lin.on+.bl-lin{box-shadow:none}
 .bl-tn{line-height:1.25}.bl-tn b{font-size:14px}.bl-tn small{display:block;color:var(--tinta2);font-size:12px}
 .bl-bs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+@media (max-width:820px){.ed-est thead{display:none}.ed-est tr{display:grid;grid-template-columns:64px minmax(0,1fr);gap:6px 10px;padding:10px 0;border-bottom:1px solid var(--linha2)}.ed-est td{border:0!important;padding:0!important}.ed-est td:nth-child(n+3){grid-column:2}.ed-est input{width:100%}}
+.anx-lista{display:flex;flex-wrap:wrap;gap:10px}.anx{display:flex;flex-direction:column;gap:3px;width:104px}.anx small{font-size:11px}
+.anx-img,.anx-arq{width:104px;height:84px;border:1px solid var(--linha);border-radius:8px;background:var(--sup2);padding:0;overflow:hidden;cursor:pointer;font:inherit}
+.anx-img img{width:100%;height:100%;object-fit:cover;display:block}.anx-arq{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px}
+.anx-arq b{font-size:12px;color:var(--verde-esc)}.anx-arq span{font-size:10.5px;color:var(--apagado);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:92px}.anx.sem .anx-img{opacity:.4}
+.btn.pq{padding:7px 12px;font-size:13px;min-height:0}
+.mk-n{display:inline-block;margin-left:4px;padding:0 3px;font-size:9.5px;line-height:13px;min-width:13px;border-radius:7px;background:#fff;color:#1F6B3A;font-weight:700;vertical-align:1px;text-align:center;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
 .bl{border:0;border-radius:7px;padding:5px 9px;line-height:1.2;text-align:center;min-width:56px;font:inherit;cursor:pointer}.bl b{font-size:13px;display:block}.bl small{display:block;font-size:11px}
 .bl.v{background:#3B8C3B;color:#fff}.bl.r{background:#EF9F27;color:#3D2200}.bl small{font-weight:600;opacity:.95}.bl:hover{filter:brightness(.96)}
 .bl-int{font-size:11px;color:var(--tinta2)}.bl-vi{font-size:12.5px;color:var(--tinta2);text-align:right}.bl-vi.atrasado{color:#B8650F;font-weight:600}
@@ -458,7 +465,7 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
-const DBNOME = 'ControleSafra', VERSAO_APP = '4.1';
+const DBNOME = 'ControleSafra', VERSAO_APP = '4.2';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -513,7 +520,7 @@ async function salvar(t, obj) {
   if (!obj.id) { obj.id = uuid(); obj.criado_em = agoraISO(); }
   obj._t = t; obj.alterado_em = agoraISO(); obj.registrado_por = (typeof SYNC !== 'undefined' && SYNC && SYNC.aparelho) || 'técnico';
   if (obj.apagado === undefined) obj.apagado = false;
-  MEM[t].set(obj.id, obj); await gravar([obj]); return obj;
+  MEM[t].set(obj.id, obj); await gravar([obj]); if (t !== 'config' && typeof agendarSync === 'function') agendarSync(); return obj;
 }
 async function salvarVarios(lista) { // [{t,obj}]
   lista.forEach(({ t, obj }) => {
@@ -521,7 +528,7 @@ async function salvarVarios(lista) { // [{t,obj}]
     obj._t = t; obj.alterado_em = agoraISO(); obj.registrado_por = (typeof SYNC !== 'undefined' && SYNC && SYNC.aparelho) || 'técnico';
     if (obj.apagado === undefined) obj.apagado = false; MEM[t].set(obj.id, obj);
   });
-  await gravar(lista.map(x => x.obj));
+  await gravar(lista.map(x => x.obj)); if (typeof agendarSync === 'function') agendarSync();
 }
 async function salvarConfig() { CONFIG.alterado_em = agoraISO(); await gravar([CONFIG]); }
 async function paraLixeira(t, id, lote) {
@@ -761,9 +768,9 @@ function assinatura() {
 /* ========= LAYOUT E ROTAS ========= */
 const MENU = [
   { r: 'painel', t: 'Início' },
-  { g: 'Cadastros' }, { r: 'produtores', t: 'Produtores' }, { r: 'fazendas', t: 'Fazendas e talhões' },
-  { g: 'Safra' }, { r: 'planos', t: 'Plano de safra' }, { r: 'ocorrencias', t: 'Ocorrências' }, { r: 'estadios', t: 'Estágios' }, { r: 'recomendacoes', t: 'Recomendações' },
-  { g: 'Apoio' }, { r: 'produtos', t: 'Produtos' }, { r: 'maquinas', t: 'Máquinas' }, { r: 'funcionarios', t: 'Funcionários' }, { r: 'listas', t: 'Listas de apoio' },
+  { g: 'Cadastros' }, { r: 'produtores', t: 'Produtores' }, { r: 'fazendas', t: 'Fazendas e Talhões' },
+  { g: 'Safra' }, { r: 'planos', t: 'Plano Safra' }, { r: 'estadios', t: 'Estágios' }, { r: 'ocorrencias', t: 'Ocorrências' }, { r: 'recomendacoes', t: 'Recomendações' },
+  { g: 'Apoio' }, { r: 'produtos', t: 'Produtos' }, { r: 'maquinas', t: 'Máquinas' }, { r: 'funcionarios', t: 'Funcionários' }, { r: 'listas', t: 'Lista de Apoio' },
   { g: 'Sistema' }, { r: 'config', t: 'Configurações' },
 ];
 // ícones do menu (traço simples, 24x24)
@@ -793,7 +800,7 @@ function seloCopia() {
   return `<button class="selo ${d >= 7 ? 'alerta' : 'ok'}" onclick="ir('config')" title="Abrir cópia de segurança">Cópia de segurança ${txt}</button>`;
 }
 function topo(sec, titulo, botoes = '') {
-  return `${typeof MODO_ARQUIVO !== 'undefined' && MODO_ARQUIVO ? '<div class="faixa-dev">Versão em desenvolvimento (arquivo do computador) · não sincroniza com o GitHub</div>' : ''}<header class="topo"><div><div class="sec">${esc(sec)}</div><h1>${esc(titulo)}</h1></div><div class="acoes">${typeof seloSync === 'function' ? seloSync() : ''}${seloCopia()}${botoes}</div></header>`;
+  return `${typeof MODO_ARQUIVO !== 'undefined' && MODO_ARQUIVO && !(typeof syncConfigurado === 'function' && syncConfigurado()) ? '<div class="faixa-dev">Arquivo do computador · configure a sincronização em Configurações para juntar com o celular</div>' : ''}<header class="topo"><div><div class="sec">${esc(sec)}</div><h1>${esc(titulo)}</h1></div><div class="acoes">${typeof seloSync === 'function' ? seloSync() : ''}${seloCopia()}${botoes}</div></header>`;
 }
 function render() {
   const { r, p } = rota();
@@ -956,7 +963,9 @@ async function iniciar() {
   try { await migrar(); } catch (e) { console.error(e); }
   try { await aplicarPacoteEmbutido(); } catch (e) { console.error(e); }
   try { await trocarLporLt(); } catch (e) { console.error(e); }
+  try { await limparAnexosSoltos(); await liberarEspacoAnexos(); } catch (e) { console.error(e); }
   render();
+  agendarSync(4000);
   // (a limpeza "apagar os dados anteriores" do primeiro pacote era de uma vez só e não roda mais ao abrir o app)
 }
 
@@ -1033,7 +1042,7 @@ async function apagarProdutor(r) {
 }
 
 /* ================= FAZENDAS E TALHÕES ================= */
-// talhões que entram no filtro Produtor → Plano de Fazendas e talhões (null = sem filtro)
+// talhões que entram no filtro Produtor → Plano de Fazendas e Talhões (null = sem filtro)
 function talhoesFiltroFaz(f) {
   if (!f.produtor) return null;
   const ids = new Set(), pls = todos('plano', pl => pl.produtor_id === f.produtor && (!f.plano || pl.id === f.plano)).map(pl => pl.id);
@@ -1049,7 +1058,7 @@ TELAS.fazendas = (main, p) => {
   const extraF = campo('Produtor', `<select id="fz-prod">${optsProdutores(f.produtor, 'Todos', false)}</select>`)
     + campo('Plano', `<select id="fz-plano" ${f.produtor ? '' : 'disabled'}>${f.produtor ? opts(plsProd.map(pl => ({ v: pl.id, t: nomePlanoCurto(pl) })), f.plano, 'Todos') : '<option value="">Todos</option>'}</select>`);
   const r = sel === 'novo' ? { status: 'Ativo', uf: '' } : pega('fazenda', sel);
-  main.innerHTML = topo('Cadastros', 'Fazendas e talhões', `<button class="btn" onclick="ir('fazendas','novo')">+ Nova fazenda</button>`) +
+  main.innerHTML = topo('Cadastros', 'Fazendas e Talhões', `<button class="btn" onclick="ir('fazendas','novo')">+ Nova fazenda</button>`) +
     `<div class="cols empilhado"><section class="lista">${filtrosLista('faz', 'Nome ou município', extraF)}
     <div class="itens">${lst.map(x => `<button class="item ${x.id === sel ? 'on' : ''}" onclick="ir('fazendas','${x.id}')"><b>${esc(x.nome)}</b> <small>· ${esc(x.municipio)}/${esc(x.uf)} · ${farea(areaFazenda(x.id))} ha${x.status === 'Inativo' ? ' · inativa' : ''}</small></button>`).join('') || '<div class="vazio">Nenhuma fazenda cadastrada.</div>'}
     </div></section><div class="ficha">${r ? fichaFazenda(r) : '<div class="card vazio">Escolha uma fazenda na lista ou clique em "+ Nova fazenda".</div>'}</div></div>`;
@@ -1233,7 +1242,7 @@ TELAS.produtos = (main, p) => {
   $('#f-classe').onchange = e => { f.classe = e.target.value; rerender(); };
   if (r) ligarProduto(r);
 };
-// unidades do produto: a mesma lista Unidades das Listas de apoio (usada também nas variáveis); "sementes" só para a classe Semente
+// unidades do produto: a mesma lista Unidades das Lista de Apoio (usada também nas variáveis); "sementes" só para a classe Semente
 function unidadesProduto(classeId) {
   let l = todos('lista', r => r.lista === 'unidade' && r.status !== 'Inativo').map(r => r.nome).filter(Boolean);
   if (!l.length) l = ['Lt', 'kg', 'sementes'];
@@ -1244,7 +1253,7 @@ function unidadesProduto(classeId) {
 // unidade da dose a partir da unidade do produto: "L" → "L/ha"; uma unidade que já traz "/" (ex.: "mL/100 kg sem.") fica como está
 function doseDeUnidade(un) { if (!un) return ''; const d = un === 'sementes' ? 'sementes/m' : /\//.test(un) ? un : un + '/ha'; return ((CONFIG && CONFIG.apelido_unidade) || {})[chaveUn(d)] || d; }
 const chaveUn = t => String(t || '').toLowerCase().replace(/\s+/g, '');
-// trocar o nome de uma unidade em Listas de apoio troca em todo o sistema: produtos, embalagens, doses das ocorrências
+// trocar o nome de uma unidade em Lista de Apoio troca em todo o sistema: produtos, embalagens, doses das ocorrências
 // e a unidade da dose calculada (ex.: produto em L → dose em "Lt/ha" depois de renomear "L/ha" para "Lt/ha")
 // troca, em todos os registros, o item de lista "velho" pelo "novo" e manda o velho para a lixeira
 async function juntarItemLista(velhoId, novoId) {
@@ -1371,7 +1380,7 @@ async function cadastroRapidoMaquina(produtorId) {
 async function cadastroRapidoFuncionario(produtorId) {
   const corpo = `<div class="nota">Produtor: <b>${esc(nomeProdutor(produtorId))}</b></div><div class="grade g2">${campo('Nome *', inp('m-unome', ''))}${campo('Telefone', inp('m-utel', '', 'placeholder="(00) 00000-0000"'))}
   ${campo('Função *', `<select id="m-ufun">${optsLista('funcao', '')}</select>`)}${campo('Categoria *', `<select id="m-ucat">${optsFixas(CATEGORIAS_FUNC, '')}</select>`)}</div>
-  <div class="nota">O funcionário entra no cadastro e já fica marcado nesta ocorrência. A função que faltar pode ser incluída em Listas de apoio → Funções.</div>`;
+  <div class="nota">O funcionário entra no cadastro e já fica marcado nesta ocorrência. A função que faltar pode ser incluída em Lista de Apoio → Funções.</div>`;
   const res = await modal('Cadastrar funcionário', corpo, [{ txt: 'Cadastrar e marcar', val: true }, { txt: 'Cancelar', val: false, cls: 'sec' }], {
     validar: (v, m) => { const nm = $('#m-unome', m).value.trim(); if (!nm) return 'Informe o nome.'; if (!$('#m-ufun', m).value) return 'Escolha a função.'; if (!$('#m-ucat', m).value) return 'Escolha a categoria.';
       const ex = todos('funcionario', x => x.produtor_id === produtorId && chaveNome(x.nome) === chaveNome(nm))[0]; return ex ? `${ex.nome} já está cadastrado para este produtor: marque-o na lista.` : true; },
@@ -1474,7 +1483,7 @@ TELAS.listas = (main, p) => {
   grupos['Safra'].push('variavel');
   const nomeK = key => key === 'variavel' ? 'Catálogo de variáveis' : LISTAS[key].nome;
   const conta = key => key === 'variavel' ? todos('variavel').length : todos('lista', r => r.lista === key).length;
-  main.innerHTML = topo('Cadastros', 'Listas de apoio') + `<div class="cols empilhado chips"><section class="lista">
+  main.innerHTML = topo('Apoio', 'Lista de Apoio') + `<div class="cols empilhado chips"><section class="lista">
     <div class="itens">${Object.entries(grupos).map(([g, ks]) => `<div class="grp">${g}</div>` + ks.map(key => `<button class="item ${key === k ? 'on' : ''}" onclick="ir('listas','${key}')" style="display:flex;justify-content:space-between"><span>${esc(nomeK(key))}</span><small>${conta(key)}</small></button>`).join('')).join('')}
     </div></section><div class="ficha"><section class="card" id="l-card"></section></div></div>`;
   if (k === 'variavel') telaVariaveis($('#l-card')); else telaItensLista($('#l-card'), k);
@@ -1634,11 +1643,12 @@ TELAS.config = main => {
   <div class="linha"><button class="btn" id="c-salvar">Salvar</button></div></section>
   <section class="card"><h2>Cópia de segurança</h2><div>Última cópia: <b>${uc ? uc.toLocaleDateString('pt-BR') + ' às ' + uc.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'nenhuma'}</b></div>
   <div class="linha"><button class="btn" id="c-exp">Exportar cópia</button><button class="btn sec" id="c-imp">Importar cópia</button><input type="file" id="c-arq" accept=".json,application/json" style="display:none"></div>
-  <div class="nota">Exportar gera um arquivo com todos os dados (guarde fora do computador também: pen drive, e-mail, nuvem). Importar substitui os dados atuais pelos do arquivo, depois de mostrar um resumo e pedir confirmação. O selo do topo fica amarelo após 7 dias sem cópia.</div></section>
+  <div class="nota">Exportar gera um arquivo com todos os dados (guarde fora do computador também: pen drive, e-mail, nuvem). Importar mostra um resumo e pergunta: Juntar (fica a versão mais recente de cada registro, nada é apagado) ou Substituir tudo. O selo do topo fica amarelo após 7 dias sem cópia.</div></section>
   <section class="card"><h2>Lixeira (30 dias)</h2>${lix.length ? `<table class="t"><thead><tr><th>Item</th><th>Tipo</th><th>Situação</th><th></th></tr></thead><tbody>
   ${lix.map(({ tb, r }) => { const d = Math.floor((Date.now() - Date.parse(r.apagado_em)) / 864e5); return `<tr><td>${esc(descrRegistro(tb, r))}</td><td>${NOMES_TAB[tb]}</td><td class="muted">apagado há ${d} dia(s) · some em ${30 - d} dia(s)</td><td><button class="mini" data-rest="${tb}|${r.id}">Restaurar</button></td></tr>`; }).join('')}
   </tbody></table>` : '<div class="vazio">A lixeira está vazia.</div>'}<div class="nota">Itens apagados ficam aqui por 30 dias e podem ser restaurados. Depois disso somem de vez.</div></section>
   ${cartaoSync()}
+  ${cartaoAnexos()}
   <section class="card"><h2>Sobre</h2><div class="nota">Versão do sistema: ${VERSAO_APP}</div></section></div>`;
   const prev = () => { const a = [val('c-tit'), val('c-nome')].filter(Boolean).join(' '); $('#c-prev').textContent = [a, val('c-emp')].filter(Boolean).join(' · ') || '—'; };
   ['c-tit', 'c-nome', 'c-emp'].forEach(i => $('#' + i).oninput = prev);
@@ -1647,7 +1657,7 @@ TELAS.config = main => {
   $('#c-imp').onclick = () => $('#c-arq').click();
   $('#c-arq').onchange = e => { const f = e.target.files[0]; if (f) importarCopia(f); e.target.value = ''; };
   $$('[data-rest]').forEach(b => b.onclick = () => restaurar(...b.dataset.rest.split('|')));
-  ligarCartaoSync();
+  ligarCartaoSync(); ligarCartaoAnexos();
 };
 async function restaurar(tb, id) {
   const r = MEM[tb].get(id); if (!r) return;
@@ -1659,9 +1669,11 @@ async function restaurar(tb, id) {
 async function exportarCopia() {
   const dados = []; TABELAS.forEach(t => { for (const r of MEM[t].values()) dados.push(limpo(r)); });
   CONFIG.ultima_copia = agoraISO(); dados.push(CONFIG);
-  const pacote = { app: 'ControleSafra', versao: VERSAO_APP, gerado_em: CONFIG.ultima_copia, dados };
+  let anexos = []; try { anexos = await anexosParaCopia(); } catch (e) { console.error(e); }
+  const pacote = { app: 'ControleSafra', versao: VERSAO_APP, gerado_em: CONFIG.ultima_copia, dados, anexos };
   const d = new Date(); const nome = `ControleSafra_copia_${hojeISO()}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.json`;
-  baixar(nome, JSON.stringify(pacote)); await salvarConfig(); toast('Cópia exportada: ' + nome); rerender();
+  const txt = JSON.stringify(pacote); baixar(nome, txt); await salvarConfig();
+  toast(`Cópia exportada: ${nome} · ${fbytes(txt.length)}${anexos.length ? ` (com ${anexos.length} anexo(s))` : ''}`); rerender();
 }
 // acrescenta os registros de um pacote sem apagar nada; continua a numeração das ocorrências
 // itens de lista citados pelo pacote (ex.: cultura Soja) podem ter outro id neste aparelho: troca pelo id local de mesmo nome
@@ -1712,7 +1724,7 @@ async function limparOutrosProdutores(pac) {
   const total = Object.values(lista).reduce((n, l) => n + l.length, 0);
   if (!total) { CONFIG.limpezas = [...(CONFIG.limpezas || []), chave]; return salvarConfig(); }
   const resumo = Object.entries(lista).filter(([, l]) => l.length).map(([t, l]) => `• ${NOMES_TAB[t] || t}: ${l.length}`).join('\n');
-  const ok = await confirma('Apagar os dados anteriores', `Vão para a lixeira (dá para recuperar por 30 dias) os dados que não são de ${lim.nome}${sai.length ? ` (produtores: ${sai.map(x => x.nome).join(', ')})` : ''}, inclusive produtos antigos que nenhum registro dele usa:\n\n${resumo}\n\nListas de apoio e configurações não mudam.`, 'Apagar', 1);
+  const ok = await confirma('Apagar os dados anteriores', `Vão para a lixeira (dá para recuperar por 30 dias) os dados que não são de ${lim.nome}${sai.length ? ` (produtores: ${sai.map(x => x.nome).join(', ')})` : ''}, inclusive produtos antigos que nenhum registro dele usa:\n\n${resumo}\n\nLista de Apoio e configurações não mudam.`, 'Apagar', 1);
   CONFIG.limpezas = [...(CONFIG.limpezas || []), chave]; await salvarConfig();
   if (!ok) return;
   // produto antigo repetido: o que você já tinha preenchido nele (classe, fabricante, embalagens…) passa para o que fica
@@ -1794,8 +1806,10 @@ async function importarCopia(arq) {
   if (modo === 'juntar') {
     const vem = [], cnt = { novos: 0, atualizados: 0, mantidos: 0 };
     pac.dados.forEach(r => { if (r._t === 'config') return; const l = MEM[r._t].get(r.id);
+      if (l && r._t === 'ocorrencia' && !mesmosAnexos(l.anexos, r.anexos)) { const u = unirAnexos(l.anexos, r.anexos); if ((r.alterado_em || '') > (l.alterado_em || '')) r.anexos = u; else { vem.push(Object.assign({}, limpo(l), { anexos: u, alterado_em: agoraISO() })); cnt.atualizados++; return; } }
       if (!l) { vem.push(r); cnt.novos++; } else if ((r.alterado_em || '') > (l.alterado_em || '')) { vem.push(r); cnt.atualizados++; } else cnt.mantidos++; });
     if (vem.length) await gravar(vem);
+    try { await anexosDaCopia(pac); } catch (e) { console.error(e); }
     await carregarTudo();
     // configuração: numeração continua do maior número; trocas de nome de unidade dos dois lados valem
     const cc = pac.dados.find(r => r._t === 'config') || {};
@@ -1813,6 +1827,7 @@ async function importarCopia(arq) {
   if (!await confirma('Substituir tudo', `Tem certeza? Os ${atual} registros deste aparelho serão apagados e ficam só os da cópia.`, 'Substituir tudo', 1)) return;
   await new Promise((res, rej) => { const tx = idb.transaction('dados', 'readwrite'); const st = tx.objectStore('dados'); st.clear(); pac.dados.forEach(r => st.put(r)); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
   if (SYNC) { SYNC.base = {}; SYNC.desfazer = null; await gravarSync(); }
+  try { await anexosDaCopia(pac); } catch (e) { console.error(e); }
   await carregarTudo(); try { await migrar(); } catch (e) { console.error(e); } toast('Cópia importada.'); ir('painel');
 }
 
@@ -1820,6 +1835,24 @@ async function importarCopia(arq) {
 const FPL = { produtor: '', busca: '' };
 let NOVO = null; // assistente de novo plano
 function nomePlano(pl) { if (!pl) return ''; return `${nomeProdutor(pl.produtor_id)} · ${anoPl(pl)} ${safraPl(pl)}`; }
+// rótulo do talhão nas caixas de escolha: só o nome do talhão e a área (a fazenda fica na caixa Fazenda, ou como grupo da lista)
+function rotTalhao(t, area) { return `${(t || {}).nome || '—'} · ${farea(area)} ha`; }
+const nomeCurtoTP = x => (pegaMesmoApagado('talhao', x.talhao_id) || {}).nome || '';
+const fazTP = x => (pegaMesmoApagado('talhao', x.talhao_id) || {}).fazenda_id || '';
+const itemTP = (x, extra = '') => ({ v: x.id, t: rotTalhao(pegaMesmoApagado('talhao', x.talhao_id), x.area_plantada) + extra, faz: fazTP(x) });
+function optsTalhoesAgrup(itens, sel, vazio = '— escolha —', nomeGrupo = f => (pegaMesmoApagado('fazenda', f) || {}).nome || '—', ordenar = true) { // itens {v, t, faz}; mais de um grupo → optgroup
+  const ord = ordenar ? (a, b) => a.t.localeCompare(b.t, 'pt-BR', { numeric: true }) : () => 0, fz = [...new Set(itens.map(i => i.faz))];
+  if (fz.length <= 1) return opts([...itens].sort(ord), sel, vazio);
+  return (vazio !== null ? `<option value="">${esc(vazio)}</option>` : '') + fz.map(f => ({ f, n: nomeGrupo(f) })).sort((a, b) => a.n.localeCompare(b.n, 'pt-BR'))
+    .map(({ f, n }) => `<optgroup label="${esc(n)}">${itens.filter(i => i.faz === f).sort(ord).map(o => `<option value="${esc(o.v)}" ${o.v === sel ? 'selected' : ''}>${esc(o.t)}</option>`).join('')}</optgroup>`).join('');
+}
+// lista de marcar talhões: nome · área, com o nome da fazenda como título quando há mais de uma
+function chkTalhoesAgrup(tps, html) {
+  const fz = [...new Set(tps.map(fazTP))], ord = (a, b) => nomeCurtoTP(a).localeCompare(nomeCurtoTP(b), 'pt-BR', { numeric: true });
+  if (fz.length <= 1) return [...tps].sort(ord).map(html).join('');
+  return fz.map(f => ({ f, n: (pegaMesmoApagado('fazenda', f) || {}).nome || '—' })).sort((a, b) => a.n.localeCompare(b.n, 'pt-BR'))
+    .map(({ f, n }) => `<div class="muted" style="font-size:12.5px;margin-top:6px">${esc(n)}</div>` + tps.filter(x => fazTP(x) === f).sort(ord).map(html).join('')).join('');
+}
 function talhoesPlano(plId) { return todos('talhao_plano', x => x.plano_id === plId).sort((a, b) => nomeTalhao(a.talhao_id).localeCompare(nomeTalhao(b.talhao_id), 'pt-BR')); }
 function inicioTP(tp) { const h = (tp.historico || []).find(x => x.status === 'Em andamento'); return h ? h.data : ''; }
 function fimTP(tp) { if (tp.status !== 'Fechada') return ''; const h = [...(tp.historico || [])].reverse().find(x => x.status === 'Fechada'); return h ? h.data : ''; }
@@ -1841,13 +1874,13 @@ function talhoesDisponiveis(produtorId) {
 function motivoSemTalhao(produtorId) {
   const h = hojeISO(), L = [], nome = nomeProdutor(produtorId);
   const tals = todos('talhao');
-  if (!tals.length) return 'Ainda não há nenhum talhão cadastrado.\n\nVá em Fazendas e talhões, abra a fazenda, clique em "+ Novo talhão" e informe o produtor ' + nome + ' e a posse.';
+  if (!tals.length) return 'Ainda não há nenhum talhão cadastrado.\n\nVá em Fazendas e Talhões, abra a fazenda, clique em "+ Novo talhão" e informe o produtor ' + nome + ' e a posse.';
   const meus = todos('contrato', c => c.produtor_id === produtorId);
   meus.filter(c => c.fim && c.fim < h).forEach(c => { if (!contratoVigente(c.talhao_id)) L.push(`• ${nomeTalhao(c.talhao_id)}: ${c.tipo.toLowerCase()} venceu em ${fdata(c.fim)}. Edite o talhão e ajuste a data de fim.`); });
   meus.filter(c => !c.fim || c.fim >= h).forEach(c => { const t = pega('talhao', c.talhao_id); if (t && t.status === 'Inativo') L.push(`• ${nomeTalhao(t.id)}: talhão está Inativo.`); });
   const semProd = tals.filter(t => t.status !== 'Inativo' && !todos('contrato', c => c.talhao_id === t.id).length);
   if (semProd.length) L.push(`• Talhão(ões) sem produtor informado: ${semProd.map(t => nomeTalhao(t.id)).join(', ')}. Clique em "Editar" no talhão e escolha o produtor.`);
-  if (!L.length) L.push(`• Nenhum talhão está ligado a ${nome}. Em Fazendas e talhões, clique em "Editar" no talhão e escolha ${nome} como produtor.`);
+  if (!L.length) L.push(`• Nenhum talhão está ligado a ${nome}. Em Fazendas e Talhões, clique em "Editar" no talhão e escolha ${nome} como produtor.`);
   return `O produtor ${nome} não tem talhão disponível para o plano:\n\n${L.join('\n')}`;
 }
 
@@ -1859,7 +1892,7 @@ TELAS.planos = (main, p) => {
   lst.sort((a, b) => anoPl(b).localeCompare(anoPl(a)) || nomeProdutor(a.produtor_id).localeCompare(nomeProdutor(b.produtor_id), 'pt-BR'));
   const grupos = {}; lst.forEach(x => { const g = anoPl(x); (grupos[g] = grupos[g] || []).push(x); });
   const pl = pega('plano', sel);
-  main.innerHTML = topo('Safra', 'Plano de safra', `<button class="btn" onclick="NOVO=null;ir('planos','novo')">+ Novo plano</button>`) +
+  main.innerHTML = topo('Safra', 'Plano Safra', `<button class="btn" onclick="NOVO=null;ir('planos','novo')">+ Novo plano</button>`) +
     `<div class="cols empilhado"><section class="lista"><div class="filtros">${campo('Produtor', `<select id="fp-prod">${optsProdutores(FPL.produtor, 'Todos', false)}</select>`)}${campo('Buscar', `<input id="f-busca" type="search" placeholder="Ano ou safra" value="${esc(FPL.busca)}">`)}</div>
     <div class="itens">${Object.keys(grupos).map(g => `<div class="grp">${esc(g)}</div>` + grupos[g].map(x => `<button class="item ${x.id === sel ? 'on' : ''}" onclick="ir('planos','${x.id}')"><b>${esc(nomeProdutor(x.produtor_id))}</b> <small>· ${esc(safraPl(x))} · ${talhoesPlano(x.id).length} talhão(ões)</small> ${badgeStatus(statusPlano(x))}</button>`).join('')).join('') || '<div class="vazio">Nenhum plano. Clique em "+ Novo plano".</div>'}
     </div></section><div class="ficha">${pl ? fichaPlano(pl, tpSel) : '<div class="card vazio">Escolha um plano na lista ou clique em "+ Novo plano".</div>'}</div></div>`;
@@ -1992,9 +2025,9 @@ function telaNovoPlano(main) {
   if (N.passo === 1) corpo = `<div class="grade">${campo('Produtor *', `<select id="n-prod">${optsProdutores(N.produtor_id)}</select>`)}${campo('Ano agrícola *', `<select id="n-ano">${optsFixas(anosAgricolas(), N.ano, null)}</select>`)}${campo('Safra *', `<select id="n-safra">${optsFixas(SAFRAS, N.safra)}</select>`)}</div>
     <div class="nota">Só pode haver um plano por produtor, ano e safra.</div>`;
   if (N.passo === 2) { const ds = talhoesDisponiveis(N.produtor_id);
-    corpo = ds.length ? `<table class="t"><thead><tr><th></th><th>Talhão</th><th>Área do talhão (ha)</th><th>Área plantada (ha)</th></tr></thead><tbody>${ds.map(t => { const s = N.tals[t.id] || {}; return `<tr><td><input type="checkbox" data-nt="${t.id}" ${s.sel ? 'checked' : ''}></td><td>${esc(nomeTalhao(t.id))}</td><td>${farea(t.area_ha)}</td><td><input data-na="${t.id}" value="${esc(farea(s.area ?? t.area_ha))}" inputmode="decimal" style="width:120px"></td></tr>`; }).join('')}</tbody></table>
+    corpo = ds.length ? `<table class="t"><thead><tr><th></th><th>Fazenda</th><th>Talhão</th><th>Área do talhão (ha)</th><th>Área plantada (ha)</th></tr></thead><tbody>${ds.map(t => { const s = N.tals[t.id] || {}; return `<tr><td><input type="checkbox" data-nt="${t.id}" ${s.sel ? 'checked' : ''}></td><td>${esc((pegaMesmoApagado('fazenda', (pegaMesmoApagado('talhao', t.id) || {}).fazenda_id) || {}).nome || '')}</td><td>${esc(t.nome)}</td><td>${farea(t.area_ha)}</td><td><input data-na="${t.id}" value="${esc(farea(s.area ?? t.area_ha))}" inputmode="decimal" style="width:120px"></td></tr>`; }).join('')}</tbody></table>
     <div class="nota">Aparecem os talhões ativos ligados a este produtor (posse própria, ou arrendamento/parceria ainda em vigor). A área plantada não pode ser maior que a área do talhão.</div>` : `<div class="erro" style="white-space:pre-wrap">${esc(motivoSemTalhao(N.produtor_id))}</div>`; }
-  if (N.passo === 3) corpo = `<table class="t"><thead><tr><th>Talhão</th><th>Área plantada (ha)</th><th>Cultura *</th><th>Variedade</th><th>Data de plantio</th></tr></thead><tbody>${Object.entries(N.tals).filter(([, s]) => s.sel).map(([id, s]) => `<tr><td>${esc(nomeTalhao(id))}</td><td>${farea(s.area)}</td><td>${selLista('nc-' + id, 'cultura', s.cultura_id)}</td><td>${selLista('nv-' + id, 'variedade', s.variedade_id, { pai: 'nc-' + id, filtro: r => r.cultura_id === s.cultura_id })}</td><td><input type="date" id="np-${id}" value="${esc(s.data_plantio || '')}"></td></tr>`).join('')}</tbody></table>
+  if (N.passo === 3) corpo = `<table class="t"><thead><tr><th>Fazenda</th><th>Talhão</th><th>Área plantada (ha)</th><th>Cultura *</th><th>Variedade</th><th>Data de plantio</th></tr></thead><tbody>${Object.entries(N.tals).filter(([, s]) => s.sel).map(([id, s]) => `<tr><td>${esc((pegaMesmoApagado('fazenda', (pegaMesmoApagado('talhao', id) || {}).fazenda_id) || {}).nome || '')}</td><td>${esc((pegaMesmoApagado('talhao', id) || {}).nome || '')}</td><td>${farea(s.area)}</td><td>${selLista('nc-' + id, 'cultura', s.cultura_id)}</td><td>${selLista('nv-' + id, 'variedade', s.variedade_id, { pai: 'nc-' + id, filtro: r => r.cultura_id === s.cultura_id })}</td><td><input type="date" id="np-${id}" value="${esc(s.data_plantio || '')}"></td></tr>`).join('')}</tbody></table>
     <div class="nota">Os talhões entram com status Prevista. A data de plantio é opcional agora: dá para preencher depois, no talhão do plano. Ela é a base do DAP.</div>`;
   main.innerHTML = topo('Safra', 'Novo plano de safra') + `<section class="card" data-form><div class="passos">${passos.map((t, i) => `<div class="passo ${i + 1 === N.passo ? 'on' : i + 1 < N.passo ? 'feito' : ''}"><span class="n">${i + 1}</span>${t}</div>`).join('')}</div>
   ${corpo}<div class="linha">${N.passo > 1 ? '<button class="btn sec" id="n-volta">Voltar</button>' : ''}<button class="btn" id="n-segue">${N.passo === 3 ? 'Criar plano' : 'Continuar'}</button><button class="btn sec" id="n-canc">Cancelar</button></div></section>`;
@@ -2009,7 +2042,7 @@ function telaNovoPlano(main) {
       if (!N.produtor_id || !N.ano || !N.safra) return toast('Preencha produtor, ano e safra.', 1);
       const ex = todos('plano', x => x.produtor_id === N.produtor_id && anoPl(x) === N.ano && safraPl(x) === N.safra)[0];
       if (ex) return toast('Já existe o plano ' + nomePlano(ex) + '.', 1);
-      if (!talhoesDisponiveis(N.produtor_id).length) { if (await modal('Sem talhão disponível', `<div style="white-space:pre-wrap">${esc(motivoSemTalhao(N.produtor_id))}</div>`, [{ txt: 'Ir para Fazendas e talhões', val: true }, { txt: 'Fechar', val: false, cls: 'sec' }])) { NOVO = null; sujo = false; ir('fazendas'); } return; }
+      if (!talhoesDisponiveis(N.produtor_id).length) { if (await modal('Sem talhão disponível', `<div style="white-space:pre-wrap">${esc(motivoSemTalhao(N.produtor_id))}</div>`, [{ txt: 'Ir para Fazendas e Talhões', val: true }, { txt: 'Fechar', val: false, cls: 'sec' }])) { NOVO = null; sujo = false; ir('fazendas'); } return; }
       N.passo = 2; return rerender();
     }
     if (N.passo === 2) {
@@ -2031,8 +2064,8 @@ function telaNovoPlano(main) {
 async function adicionarTalhoesPlano(pl) {
   const ja = new Set(talhoesPlano(pl.id).map(x => x.talhao_id));
   const ds = talhoesDisponiveis(pl.produtor_id).filter(t => !ja.has(t.id));
-  if (!ds.length) return aviso('Adicionar talhão', talhoesDisponiveis(pl.produtor_id).length ? 'Todos os talhões disponíveis deste produtor já estão no plano.\n\nPara incluir outro, cadastre o talhão em Fazendas e talhões informando este produtor.' : motivoSemTalhao(pl.produtor_id));
-  const corpo = `<table class="t"><thead><tr><th></th><th>Talhão</th><th>Área (ha)</th><th>Área plantada (ha)</th><th>Cultura *</th></tr></thead><tbody>${ds.map(t => `<tr><td><input type="checkbox" data-mt="${t.id}"></td><td>${esc(nomeTalhao(t.id))}</td><td>${farea(t.area_ha)}</td><td><input data-ma="${t.id}" value="${farea(t.area_ha)}" style="width:110px"></td><td><select data-mc="${t.id}">${optsLista('cultura', '')}</select></td></tr>`).join('')}</tbody></table>`;
+  if (!ds.length) return aviso('Adicionar talhão', talhoesDisponiveis(pl.produtor_id).length ? 'Todos os talhões disponíveis deste produtor já estão no plano.\n\nPara incluir outro, cadastre o talhão em Fazendas e Talhões informando este produtor.' : motivoSemTalhao(pl.produtor_id));
+  const corpo = `<table class="t"><thead><tr><th></th><th>Fazenda</th><th>Talhão</th><th>Área (ha)</th><th>Área plantada (ha)</th><th>Cultura *</th></tr></thead><tbody>${ds.map(t => `<tr><td><input type="checkbox" data-mt="${t.id}"></td><td>${esc((pegaMesmoApagado('fazenda', (pegaMesmoApagado('talhao', t.id) || {}).fazenda_id) || {}).nome || '')}</td><td>${esc(t.nome)}</td><td>${farea(t.area_ha)}</td><td><input data-ma="${t.id}" value="${farea(t.area_ha)}" style="width:110px"></td><td><select data-mc="${t.id}">${optsLista('cultura', '')}</select></td></tr>`).join('')}</tbody></table>`;
   const res = await modal('Adicionar talhões ao plano', corpo, [{ txt: 'Adicionar', val: true }, { txt: 'Cancelar', val: false, cls: 'sec' }], {
     largo: true,
     validar: (v, m) => { const s = $$('[data-mt]', m).filter(c => c.checked); if (!s.length) return 'Escolha ao menos um talhão.';
@@ -2088,7 +2121,7 @@ const CONSEQ = [NSA, 'Muito favorável', 'Favorável', 'Desprezível', 'Desfavor
 const ATEND = ['Atendida', 'Parcialmente atendida', 'Não atendida'];
 const PONTUAL = ['No prazo', 'Em atraso', 'Adiantada', 'Não se aplica'];
 const IMPACTO = ['Não se aplica', 'Baixo', 'Médio', 'Alto'];
-const FOC = { produtor: '', anosafra: '', fazenda: '', talhao: '', natureza: '', situacao: 'Aberta', busca: '', prazo: '' };
+const FOC = { produtor: '', plano: '', cultura: '', fazenda: '', talhao: '', natureza: '', situacao: 'Aberta', busca: '', prazo: '' };
 const PRAZOS_OC = ['Atrasadas', 'Vencem em até 7 dias', 'Fechadas nos últimos 30 dias'];
 function filtraPrazo(o, F = FOC) {
   const hoje = hojeISO();
@@ -2098,33 +2131,40 @@ function filtraPrazo(o, F = FOC) {
   return true;
 }
 // ---------- filtros de ocorrência (mesmos em Ocorrências e no Início) ----------
-// ordem: Produtor, Ano · Safra, Fazenda, Talhão, Natureza, Situação, Buscar. Os de cima limitam as opções dos de baixo.
+// ordem: Produtor, Plano, Cultura, Fazenda, Talhão, Natureza, Situação, Buscar. Os de cima limitam as opções dos de baixo.
 const chaveAS = pl => anoPl(pl) + '|' + safraPl(pl);
-function planosFiltro(F) { return todos('plano', p => (!F.produtor || p.produtor_id === F.produtor) && (!F.anosafra || chaveAS(p) === F.anosafra)); }
+function planosFiltro(F) { return todos('plano', p => (!F.produtor || p.produtor_id === F.produtor) && (!F.plano || p.id === F.plano)); }
 function opcoesFiltroOc(F) {
-  const plsProd = todos('plano', p => !F.produtor || p.produtor_id === F.produtor);
-  const anos = new Map(); plsProd.forEach(p => anos.set(chaveAS(p), anoPl(p) + ' · ' + safraPl(p)));
-  const pls = new Set(planosFiltro(F).map(p => p.id)), tps = todos('talhao_plano', tp => pls.has(tp.plano_id));
+  const plsProd = todos('plano', p => !F.produtor || p.produtor_id === F.produtor).sort((a, b) => anoPl(b).localeCompare(anoPl(a)) || nomePlanoCurto(a).localeCompare(nomePlanoCurto(b), 'pt-BR'));
+  const pls = new Set(planosFiltro(F).map(p => p.id)), tpsP = todos('talhao_plano', tp => pls.has(tp.plano_id));
+  const culturas = [...new Set(tpsP.map(tp => tp.cultura_id).filter(Boolean))];
+  const tps = tpsP.filter(tp => !F.cultura || tp.cultura_id === F.cultura);
   const talhoes = new Map(); tps.forEach(tp => { const t = pegaMesmoApagado('talhao', tp.talhao_id); if (t) talhoes.set(t.id, t); });
   const fazs = new Map(); [...talhoes.values()].forEach(t => { const f = pegaMesmoApagado('fazenda', t.fazenda_id); if (f) fazs.set(f.id, f); });
   const tals = [...talhoes.values()].filter(t => !F.fazenda || t.fazenda_id === F.fazenda);
   return {
-    anos: [...anos.entries()].map(([v, t]) => ({ v, t })).sort((a, b) => b.t.localeCompare(a.t)),
+    planos: plsProd.map(p => ({ v: p.id, t: nomePlanoCurto(p), faz: p.produtor_id })),
+    culturas: culturas.map(c => ({ v: c, t: nomeItem(c) })).sort((a, b) => a.t.localeCompare(b.t, 'pt-BR')),
     fazendas: [...fazs.values()].sort(porNome).map(f => ({ v: f.id, t: f.nome })),
-    talhoes: tals.map(t => ({ v: t.id, t: F.fazenda ? t.nome : nomeTalhao(t.id) })).sort((a, b) => a.t.localeCompare(b.t, 'pt-BR', { numeric: true })),
+    talhoes: tals.map(t => ({ v: t.id, t: rotTalhao(t, t.area_ha), faz: t.fazenda_id })),
   };
 }
 function ajustaFiltroOc(F) { // tira escolhas que deixaram de existir depois de mudar um filtro de cima
   let o = opcoesFiltroOc(F);
-  if (F.anosafra && !o.anos.some(x => x.v === F.anosafra)) { F.anosafra = ''; o = opcoesFiltroOc(F); }
+  if (F.plano && !o.planos.some(x => x.v === F.plano)) { F.plano = ''; o = opcoesFiltroOc(F); }
+  if (F.cultura && !o.culturas.some(x => x.v === F.cultura)) { F.cultura = ''; o = opcoesFiltroOc(F); }
   if (F.fazenda && !o.fazendas.some(x => x.v === F.fazenda)) { F.fazenda = ''; o = opcoesFiltroOc(F); }
   if (F.talhao && !o.talhoes.some(x => x.v === F.talhao)) F.talhao = '';
 }
+// vistoria de estágio (+ Estágio) é da guia Estágios: não entra em Ocorrências, Início nem vínculos
+const ehVistoria = o => o.vistoria === true || (o.natureza === 'Informativa' && /^Vistoria de est[áa][dg]ios em /.test(o.descricao || ''));
 function passaFiltroOc(o, F) {
+  if (ehVistoria(o)) return false;
   const pl = pegaMesmoApagado('plano', o.plano_id);
-  if ((F.produtor || F.anosafra) && !pl) return false;
+  if ((F.produtor || F.plano) && !pl) return false;
   if (F.produtor && pl.produtor_id !== F.produtor) return false;
-  if (F.anosafra && chaveAS(pl) !== F.anosafra) return false;
+  if (F.plano && pl.id !== F.plano) return false;
+  if (F.cultura && !(o.talhoes || []).some(id => (pegaMesmoApagado('talhao_plano', id) || {}).cultura_id === F.cultura)) return false;
   if (F.fazenda || F.talhao) {
     const ts = (o.talhoes || []).map(id => { const tp = pegaMesmoApagado('talhao_plano', id); return tp && pegaMesmoApagado('talhao', tp.talhao_id); }).filter(Boolean);
     if (F.fazenda && !ts.some(t => t.fazenda_id === F.fazenda)) return false;
@@ -2138,21 +2178,22 @@ function passaFiltroOc(o, F) {
 function htmlFiltrosOc(F, px, phBusca = 'Nº, descrição ou talhão', antesBusca = '') {
   const o = opcoesFiltroOc(F);
   return campo('Produtor', `<select id="${px}-prod">${optsProdutores(F.produtor, 'Todos', false)}</select>`)
-    + campo('Ano · Safra', `<select id="${px}-as">${opts(o.anos, F.anosafra, 'Todos')}</select>`)
+    + campo('Plano', `<select id="${px}-pl">${optsTalhoesAgrup(o.planos, F.plano, 'Todos', nomeProdutor, false)}</select>`)
+    + campo('Cultura', `<select id="${px}-cult">${opts(o.culturas, F.cultura, 'Todas')}</select>`)
     + campo('Fazenda', `<select id="${px}-faz">${opts(o.fazendas, F.fazenda, 'Todas')}</select>`)
-    + campo('Talhão', `<select id="${px}-tal">${opts(o.talhoes, F.talhao, 'Todos')}</select>`)
+    + campo('Talhão', `<select id="${px}-tal">${optsTalhoesAgrup(o.talhoes, F.talhao, 'Todos')}</select>`)
     + campo('Natureza', `<select id="${px}-nat">${optsFixas(NATUREZAS, F.natureza, 'Todas')}</select>`)
     + campo('Situação', `<select id="${px}-sit">${optsFixas(['Aberta', 'Fechada'], F.situacao, 'Todas')}</select>`) + antesBusca
     + campo('Buscar', `<input id="${px}-busca" type="search" placeholder="${esc(phBusca)}" value="${esc(F.busca)}">`);
 }
 function ligarFiltrosOc(F, px) {
   const mud = (id, k) => { const el = $(`#${px}-${id}`); if (el) el.onchange = () => { F[k] = el.value; if (k === 'situacao' && F.prazo) F.prazo = ''; ajustaFiltroOc(F); rerender(); }; };
-  mud('prod', 'produtor'); mud('as', 'anosafra'); mud('faz', 'fazenda'); mud('tal', 'talhao'); mud('nat', 'natureza'); mud('sit', 'situacao');
+  mud('prod', 'produtor'); mud('pl', 'plano'); mud('cult', 'cultura'); mud('faz', 'fazenda'); mud('tal', 'talhao'); mud('nat', 'natureza'); mud('sit', 'situacao');
   const b = $(`#${px}-busca`); if (b) b.oninput = () => { F.busca = b.value; const pos = b.selectionStart; rerender(); const nb = $(`#${px}-busca`); if (nb) { nb.focus(); nb.setSelectionRange(pos, pos); } };
 }
 // atalhos do Início: abre Ocorrências com os mesmos filtros do Início e o prazo do quadro clicado
 function irOcorrenciasPainel(qual, extra = {}) {
-  Object.assign(FOC, { produtor: FPN.produtor, anosafra: FPN.anosafra, fazenda: FPN.fazenda, talhao: FPN.talhao, natureza: FPN.natureza, busca: FPN.busca,
+  Object.assign(FOC, { produtor: FPN.produtor, plano: FPN.plano, cultura: FPN.cultura, fazenda: FPN.fazenda, talhao: FPN.talhao, natureza: FPN.natureza, busca: FPN.busca,
     situacao: qual === 'Fechadas nos últimos 30 dias' ? 'Fechada' : 'Aberta', prazo: qual === 'Abertas' ? '' : qual }, extra);
   ED = null; ir('ocorrencias');
 }
@@ -2174,53 +2215,94 @@ TELAS.ocorrencias = (main, p) => {
   if (sel === 'nova') {
     if (!ED || ED.id || ED._novaToken !== location.hash || NOVA_OC) {
       const base = NOVA_OC || {}; NOVA_OC = null;
-      ED = { _novaToken: location.hash, plano_id: base.plano_id || '', natureza: base.natureza || '', alvo: base.alvo || '', abrangencia: base.abrangencia || (base.talhoes && base.talhoes.length === 1 ? 'Um talhão' : ''), talhoes: base.talhoes || [], fazenda_id: '', data_ocorrencia: hojeISO(), estadio: base.estadio || '', grau: '', acao: '', consequencia: '', data_ideal: base.data_ideal || '', relacionada_id: '', descricao: base.descricao || '', produtos: base.produtos || [], variaveis: [], maquinas: [], funcionarios: [], situacao: 'Aberta' };
+      ED = { _novaToken: location.hash, plano_id: base.plano_id || '', natureza: base.natureza || '', alvo: base.alvo || '', abrangencia: base.abrangencia || (base.talhoes && base.talhoes.length === 1 ? 'Um talhão' : ''), talhoes: base.talhoes || [], fazenda_id: '', data_ocorrencia: hojeISO(), estadio: '', estadio_programa: base.estadio_programa || '', grau: '', acao: '', consequencia: '', data_ideal: base.data_ideal || '', relacionada_id: '', descricao: base.descricao || '', produtos: base.produtos || [], variaveis: [], maquinas: [], funcionarios: [], situacao: 'Aberta' };
     }
   } else if (sel) {
     const o = pega('ocorrencia', sel); if (o && (!ED || ED.id !== o.id)) { ED = JSON.parse(JSON.stringify(o)); EDIT_AB = null; FECH_ABERTO = null; } if (!o) ED = null;
   } else ED = null;
   ajustaFiltroOc(FOC);
   const lst = todos('ocorrencia', o => passaFiltroOc(o, FOC) && filtraPrazo(o))
-    .sort((a, b) => (b.data_ocorrencia || '').localeCompare(a.data_ocorrencia || '') || b.numero - a.numero);
-  main.innerHTML = topo('Safra', 'Ocorrências', `<button class="btn" id="o-nova">+ Nova ocorrência</button>`) +
+    .sort((a, b) => (a.numero || 0) - (b.numero || 0)); // número crescente
+  main.innerHTML = topo('Safra', 'Ocorrências', `${lst.some(o => o.geo) ? `<button class="btn sec" id="o-shape" title="Pontos das ocorrências da lista com localização, para abrir no QGIS">Exportar shape (${lst.filter(o => o.geo).length})</button>` : ''}<button class="btn" id="o-nova">+ Nova ocorrência</button>`) +
     `<div class="cols empilhado"><section class="lista"><div class="filtros">
     ${htmlFiltrosOc(FOC, 'fo')}</div>
-    <div class="itens"><div class="itens-cab">${lst.length} ocorrência(s)${FOC.situacao && !FOC.prazo ? ' ' + FOC.situacao.toLowerCase() + (lst.length === 1 ? '' : 's') : ''}${FOC.prazo ? ` <span class="chip-f">${esc(FOC.prazo.toLowerCase())} <button type="button" id="fo-tiraprazo" aria-label="Tirar o filtro de prazo">✕</button></span>` : ''} <button type="button" class="link" id="fo-limpa">limpar filtros</button></div>${lst.map(o => `<button class="item ${ED && o.id === ED.id ? 'on' : ''}" onclick="ir('ocorrencias','${o.id}')"><b>Nº ${o.numero} · ${esc(o.natureza)}</b> ${badgeStatus(o.situacao)} ${atrasada(o) ? `<span class="badge b-verm">${diasAtraso(o)} d atraso</span>` : ''}<br><small>${fdata(o.data_ocorrencia)} · ${esc(talhoesOcTxt(o))}${estTxt(o) ? ' · <b>' + esc(estTxt(o)) + '</b>' : ''}</small><br><small>${esc(nomeProdutor(produtorOc(o)))} · ${esc(o.alvo)}${(o.produtos || []).length ? ` · ${o.produtos.length} produto(s)` : ''}</small></button>`).join('') || '<div class="vazio">Nenhuma ocorrência com estes filtros.</div>'}</div>
+    <div class="itens"><div class="itens-cab">${lst.length} ocorrência(s)${FOC.situacao && !FOC.prazo ? ' ' + FOC.situacao.toLowerCase() + (lst.length === 1 ? '' : 's') : ''}${FOC.prazo ? ` <span class="chip-f">${esc(FOC.prazo.toLowerCase())} <button type="button" id="fo-tiraprazo" aria-label="Tirar o filtro de prazo">✕</button></span>` : ''} <button type="button" class="link" id="fo-limpa">limpar filtros</button></div>${lst.map(o => `<button class="item ${ED && o.id === ED.id ? 'on' : ''}" onclick="ir('ocorrencias','${o.id}')"><b>Nº ${o.numero} · ${esc(o.natureza)}</b> ${badgeStatus(o.situacao)} ${atrasada(o) ? `<span class="badge b-verm">${diasAtraso(o)} d atraso</span>` : ''}<br><small>${fdata(o.data_ocorrencia)} · ${esc(talhoesOcTxt(o))}${anexosVivos(o).length ? ' · 📎 ' + anexosVivos(o).length : ''}</small><br><small>${esc(nomeProdutor(produtorOc(o)))} · ${esc(o.alvo)}${(o.produtos || []).length ? ` · ${o.produtos.length} produto(s)` : ''}</small></button>`).join('') || '<div class="vazio">Nenhuma ocorrência com estes filtros.</div>'}</div>
     </section><div class="ficha">${ED ? fichaOcorrencia() : '<div class="card vazio">Escolha uma ocorrência na lista ou clique em "+ Nova ocorrência".</div>'}</div></div>`;
+  const osh = $('#o-shape'); if (osh) osh.onclick = () => exportarShapeOc(lst);
   $('#o-nova').onclick = () => { ED = null; NOVA_OC = null; ir('ocorrencias', 'nova'); };
   ligarFiltrosOc(FOC, 'fo');
   const tp0 = $('#fo-tiraprazo'); if (tp0) tp0.onclick = () => { FOC.prazo = ''; rerender(); };
-  $('#fo-limpa').onclick = () => { Object.assign(FOC, { produtor: '', anosafra: '', fazenda: '', talhao: '', natureza: '', situacao: 'Aberta', busca: '', prazo: '' }); rerender(); };
+  $('#fo-limpa').onclick = () => { Object.assign(FOC, { produtor: '', plano: '', cultura: '', fazenda: '', talhao: '', natureza: '', situacao: 'Aberta', busca: '', prazo: '' }); rerender(); };
   if (ED) ligarOcorrencia();
 };
 function optsPlanos(sel, produtor) {
   const a = todos('plano', p => !produtor || p.produtor_id === produtor).sort((x, y) => anoPl(y).localeCompare(anoPl(x)) || nomePlano(x).localeCompare(nomePlano(y), 'pt-BR')).map(p => ({ v: p.id, t: nomePlano(p) }));
   return opts(a, sel);
 }
+const tpsCulturaOc = () => (ED.plano_id ? talhoesPlano(ED.plano_id) : []).filter(x => !ED._cultura || x.cultura_id === ED._cultura);
+function culturasPlanoOc() { const tps = ED.plano_id ? talhoesPlano(ED.plano_id) : []; return [...new Set(tps.map(x => x.cultura_id).filter(Boolean))].sort((a, b) => nomeItem(a).localeCompare(nomeItem(b), 'pt-BR')); }
+function culturaInicialOc(o) {
+  const cs = new Set((o.talhoes || []).map(id => (pegaMesmoApagado('talhao_plano', id) || {}).cultura_id).filter(Boolean));
+  if (cs.size === 1) return [...cs][0]; if (cs.size > 1) return '';
+  const l = culturasPlanoOc(); return l.length === 1 ? l[0] : '';
+}
+function fazendasPlanoOc() { const tps = tpsCulturaOc(); return [...new Set(tps.map(fazTP))].map(id => pegaMesmoApagado('fazenda', id)).filter(Boolean).sort(porNome); }
+function fazendaInicialOc(o) { // ocorrência aberta: a fazenda sai dos talhões dela; nova: se o plano tem uma fazenda só, já vem escolhida
+  if (o.fazenda_id) return o.fazenda_id;
+  const fs = new Set((o.talhoes || []).map(id => { const tp = pegaMesmoApagado('talhao_plano', id); return tp ? fazTP(tp) : ''; }));
+  if (fs.size === 1) return [...fs][0]; if (fs.size > 1) return '';
+  const fz = fazendasPlanoOc(); return fz.length === 1 ? fz[0].id : '';
+}
 function htmlTalhoesOc() {
-  const tps = ED.plano_id ? talhoesPlano(ED.plano_id) : [];
-  if (!ED.plano_id) return todos('plano').length ? '<div class="nota">Escolha o plano.</div>' : '<div class="erro">Ainda não há plano de safra. Toda ocorrência é ligada a um plano: crie primeiro em Safra → Plano de safra.</div>';
-  if (!tps.length) return '<div class="erro">Este plano não tem talhões.</div>';
-  const nm = x => `${esc(nomeTalhao(x.talhao_id))} · ${farea(x.area_plantada)} ha${x.status === 'Fechada' ? ' (fechado)' : ''}`;
+  const tpsP = ED.plano_id ? talhoesPlano(ED.plano_id) : [], tps = tpsCulturaOc().filter(x => !ED._fazenda || fazTP(x) === ED._fazenda);
+  if (!ED.plano_id) return todos('plano').length ? '<div class="nota">Escolha o plano.</div>' : '<div class="erro">Ainda não há plano de safra. Toda ocorrência é ligada a um plano: crie primeiro em Safra → Plano Safra.</div>';
+  if (!tpsP.length) return '<div class="erro">Este plano não tem talhões.</div>';
+  const fech = x => x.status === 'Fechada' ? ' (fechado)' : '', nm = x => `${esc(rotTalhao(pegaMesmoApagado('talhao', x.talhao_id), x.area_plantada))}${fech(x)}`;
   switch (ED.abrangencia) {
-    case 'Um talhão': return campo('Talhão *', `<select id="oc-tal1">${opts(tps.map(x => ({ v: x.id, t: nomeTalhao(x.talhao_id) + ' · ' + farea(x.area_plantada) + ' ha' + (x.status === 'Fechada' ? ' (fechado)' : '') })), ED.talhoes[0] || '')}</select>`);
-    case 'Vários talhões': return `<div class="campo"><label>Talhões *</label><div style="display:flex;flex-direction:column;gap:6px">${tps.map(x => `<label class="chk"><input type="checkbox" data-octal="${x.id}" ${ED.talhoes.includes(x.id) ? 'checked' : ''}> ${nm(x)}</label>`).join('')}</div></div>`;
-    case 'Fazenda inteira': {
-      const fz = [...new Set(tps.map(x => (pega('talhao', x.talhao_id) || {}).fazenda_id))].map(id => pega('fazenda', id)).filter(Boolean);
-      const sel = fz.length === 1 ? fz[0].id : ED.fazenda_id;
-      const inc = tps.filter(x => (pega('talhao', x.talhao_id) || {}).fazenda_id === sel);
-      return campo('Fazenda *', `<select id="oc-faz">${opts(fz.map(f => ({ v: f.id, t: f.nome })), sel)}</select>`) + (sel ? `<div class="nota">Entram ${inc.length} talhão(ões) deste plano: ${inc.map(nm).join(', ')}. Só os talhões do produtor do plano.</div>` : '');
-    }
-    case 'Plano inteiro': return `<div class="nota">Entram todos os ${tps.length} talhões do plano: ${tps.map(nm).join(', ')}.</div>`;
+    case 'Um talhão': return campo('Talhão *', `<select id="oc-tal1">${optsTalhoesAgrup(tps.map(x => itemTP(x, fech(x))), ED.talhoes[0] || '')}</select>`);
+    case 'Vários talhões': return `<div class="campo"><label>Talhões *</label><div style="display:flex;flex-direction:column;gap:6px">${chkTalhoesAgrup(tps, x => `<label class="chk"><input type="checkbox" data-octal="${x.id}" ${ED.talhoes.includes(x.id) ? 'checked' : ''}> ${nm(x)}</label>`)}</div></div>`;
+    case 'Fazenda inteira':
+      return ED._fazenda ? `<div class="nota">Entram ${tps.length} talhão(ões) desta fazenda no plano: ${tps.map(nm).join(', ')}. Só os talhões do produtor do plano.</div>` : '<div class="erro">Escolha a fazenda na caixa Fazenda.</div>';
+    case 'Plano inteiro': return `<div class="nota">Entram todos os ${tpsP.length} talhões do plano: ${tpsP.map(nm).join(', ')}.</div>`;
     default: return '<div class="nota">Escolha a abrangência.</div>';
   }
 }
+// coordenadas geográficas (GPS do aparelho): capturar, ver no mapa, gravar ou descartar
+const linkMapa = g => `https://www.google.com/maps?q=${g.lat},${g.lon}`, linkRota = g => `https://www.google.com/maps/dir/?api=1&destination=${g.lat},${g.lon}&travelmode=driving`;
+const txtGeo = g => `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}${g.prec != null ? ` (±${Math.round(g.prec)} m)` : ''}`;
+function htmlGeoOc(o) {
+  const n = o._geoNova, g = o.geo;
+  const corpo = n ? `<div class="msgbox" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><span>Capturado agora: <b>${esc(txtGeo(n))}</b> <a href="${linkMapa(n)}" target="_blank" rel="noopener">ver no mapa</a></span>
+      <span class="linha" style="margin:0"><button type="button" class="btn pq" id="oc-geo-gravar">Gravar</button><button type="button" class="btn sec pq" id="oc-geo-desc">Descartar</button></span></div>`
+    : g ? `<div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><span>${esc(txtGeo(g))} <small class="muted">· capturado em ${new Date(g.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</small> <a href="${linkMapa(g)}" target="_blank" rel="noopener">ver no mapa</a> · <a href="${linkRota(g)}" target="_blank" rel="noopener">como chegar</a></span>
+      <span class="linha" style="margin:0"><button type="button" class="btn sec pq" id="oc-geo-cap">Capturar de novo</button><button type="button" class="btn sec pq" id="oc-geo-rem">Remover</button></span></div>`
+    : `<button type="button" class="btn sec pq" id="oc-geo-cap">Capturar localização</button> <small class="muted">usa o GPS do aparelho; você escolhe se grava</small>`;
+  return `<div class="campo larg"><label>Localização <small class="muted">(opcional)</small></label>${corpo}</div>`;
+}
+function ligarGeoOc(refaz) {
+  const o = ED, cap = $('#oc-geo-cap');
+  if (cap) cap.onclick = () => {
+    if (!navigator.geolocation) return toast('Este aparelho ou navegador não fornece localização.', 1);
+    cap.disabled = true; cap.textContent = 'Capturando…';
+    navigator.geolocation.getCurrentPosition(pos => { lerFormOc(); o._geoNova = { lat: pos.coords.latitude, lon: pos.coords.longitude, prec: pos.coords.accuracy, em: agoraISO() }; rerender(); },
+      err => { cap.disabled = false; cap.textContent = 'Capturar localização'; toast(err.code === 1 ? 'Localização não permitida. Libere o acesso à localização para este site nos ajustes do navegador.' : 'Não foi possível obter a localização. Tente de novo em área aberta.', 1); },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  };
+  const gr = $('#oc-geo-gravar'); if (gr) gr.onclick = () => { lerFormOc(); o.geo = o._geoNova; delete o._geoNova; sujo = true; rerender(); toast('Localização marcada. Ela é gravada quando você salvar a ocorrência.'); };
+  const ds = $('#oc-geo-desc'); if (ds) ds.onclick = () => { lerFormOc(); delete o._geoNova; rerender(); };
+  const rm = $('#oc-geo-rem'); if (rm) rm.onclick = async () => { if (!await confirma('Remover localização', 'Tirar as coordenadas desta ocorrência? Vale depois de salvar.', 'Remover', 1)) return; lerFormOc(); delete o.geo; sujo = true; rerender(); };
+}
 function lerTalhoesOc() {
   const tps = ED.plano_id ? talhoesPlano(ED.plano_id) : [];
+  const sc = $('#oc-cult'); if (sc) ED._cultura = sc.value;
+  const sf = $('#oc-faz'); if (sf) ED._fazenda = sf.value;
+  if (ED._fazenda && !fazendasPlanoOc().some(f => f.id === ED._fazenda)) ED._fazenda = ''; // a fazenda não tem talhão desta cultura
+  const naFaz = id => { const tp = pega('talhao_plano', id); return !!tp && (!ED._cultura || tp.cultura_id === ED._cultura) && (!ED._fazenda || fazTP(tp) === ED._fazenda); }; // trocou cultura/fazenda: sai o talhão que não confere
+  ED.fazenda_id = '';
   switch (ED.abrangencia) {
-    case 'Um talhão': { const s = $('#oc-tal1'); ED.talhoes = s && s.value ? [s.value] : []; break; }
-    case 'Vários talhões': ED.talhoes = $$('[data-octal]').filter(c => c.checked).map(c => c.dataset.octal); break;
-    case 'Fazenda inteira': { const s = $('#oc-faz'); ED.fazenda_id = s ? s.value : ''; ED.talhoes = tps.filter(x => (pega('talhao', x.talhao_id) || {}).fazenda_id === ED.fazenda_id).map(x => x.id); break; }
+    case 'Um talhão': { const s = $('#oc-tal1'); ED.talhoes = s && s.value && naFaz(s.value) ? [s.value] : (s ? [] : ED.talhoes.filter(naFaz)); break; }
+    case 'Vários talhões': { const cs = $$('[data-octal]'); ED.talhoes = cs.length ? cs.filter(c => c.checked && naFaz(c.dataset.octal)).map(c => c.dataset.octal) : ED.talhoes.filter(naFaz); break; }
+    case 'Fazenda inteira': ED.fazenda_id = ED._fazenda || ''; ED.talhoes = ED._fazenda ? tps.filter(x => naFaz(x.id)).map(x => x.id) : []; break;
     case 'Plano inteiro': ED.talhoes = tps.map(x => x.id); break;
     default: ED.talhoes = [];
   }
@@ -2242,9 +2324,12 @@ function lerProdutosOc() {
   ED.produtos.forEach(x => { const pr = pegaMesmoApagado('produto', x.produto_id); if (x.unidade_fixa && x.unidade_dose) return; if (pr && pr.unidade !== 'sementes') x.unidade_dose = unidadeDose(pr); else if (pr && !x.unidade_dose) x.unidade_dose = 'sementes/m'; });
 }
 function fichaOcorrencia() {
+  if (ED._cultura === undefined) ED._cultura = culturaInicialOc(ED);
+  if (ED._fazenda === undefined) ED._fazenda = fazendaInicialOc(ED);
+  if (ED._fazenda && !fazendasPlanoOc().some(f => f.id === ED._fazenda)) { const fz = fazendasPlanoOc(); ED._fazenda = fz.length === 1 ? fz[0].id : ''; }
   const o = ED, info = o.natureza === 'Informativa', nova = !o.id, fech = o.situacao === 'Fechada', vfech = !nova && mostraFechamento(o), edAb = nova || EDIT_AB === o.id;
   const pl = pega('plano', o.plano_id);
-  const rel = o.plano_id ? todos('ocorrencia', x => x.plano_id === o.plano_id && x.id !== o.id).sort((a, b) => b.numero - a.numero).map(x => ({ v: x.id, t: `Nº ${x.numero} · ${x.natureza} · ${fdata(x.data_ocorrencia)}` })) : [];
+  const rel = o.plano_id ? todos('ocorrencia', x => x.plano_id === o.plano_id && x.id !== o.id && !ehVistoria(x)).sort((a, b) => b.numero - a.numero).map(x => ({ v: x.id, t: `Nº ${x.numero} · ${x.natureza} · ${fdata(x.data_ocorrencia)}` })) : [];
   const maqs = pl ? todos('maquina', m => m.produtor_id === pl.produtor_id && (m.status !== 'Inativo' || o.maquinas.includes(m.id))).sort((a, b) => String(a.modelo).localeCompare(String(b.modelo), 'pt-BR')) : [];
   const funs = pl ? todos('funcionario', f => f.produtor_id === pl.produtor_id && (f.status !== 'Inativo' || o.funcionarios.includes(f.id))).sort(porNome) : [];
   const cab = `<div class="cab"><h2>${nova ? 'Nova ocorrência' : `Ocorrência nº ${o.numero}`} ${nova ? '' : badgeStatus(o.situacao)} ${atrasada(o) ? `<span class="badge b-verm">${diasAtraso(o)} dia(s) de atraso</span>` : ''}</h2></div>`;
@@ -2252,8 +2337,12 @@ function fichaOcorrencia() {
   const blocoAb = edAb ? `<div class="bloco" id="oc-bloco-ab"><div class="tit"><span class="n">1</span>Abertura${nova ? '' : '<button type="button" class="mini" id="oc-recolher-ab" style="margin-left:12px">Ver resumo</button>'}</div>
   <div class="grade">${campo('Produtor *', `<select id="oc-prod" ${nova ? '' : 'disabled'}>${optsProdutores(prodSel, '— escolha —', false)}</select>`)}
   ${campo('Plano *', `<select id="oc-plano" ${nova && prodSel ? '' : 'disabled'}>${prodSel ? optsPlanos(o.plano_id, prodSel) : '<option value="">— escolha o produtor primeiro —</option>'}</select>`)}
+  ${(() => { const cs = culturasPlanoOc(); return campo('Cultura', `<select id="oc-cult" ${o.plano_id && cs.length ? '' : 'disabled'}>${cs.length ? opts(cs.map(c => ({ v: c, t: nomeItem(c) })), o._cultura, cs.length > 1 ? 'Todas' : null) : '<option value="">—</option>'}</select>`); })()}
+  ${(() => { const fz = fazendasPlanoOc(); return campo('Fazenda', `<select id="oc-faz" ${o.plano_id && fz.length ? '' : 'disabled'}>${fz.length ? opts(fz.map(f => ({ v: f.id, t: f.nome })), o._fazenda, fz.length > 1 ? 'Todas' : null) : '<option value="">—</option>'}</select>`); })()}
   ${campo('Abrangência *', `<select id="oc-abr">${optsFixas(ABRANG, o.abrangencia)}</select>`)}</div>
   <div id="oc-tals">${htmlTalhoesOc()}</div>
+  ${htmlGeoOc(o)}
+  <div class="campo larg"><label>Anexos <small class="muted">(fotos e arquivos, opcional)</small></label>${htmlAnexos(o, true)}</div>
   <div class="grade">${campo('Natureza *', `<select id="oc-nat">${optsFixas(NATUREZAS, o.natureza)}</select>`)}${campo('Alvo *', `<select id="oc-alvo">${optsFixas(ALVOS, o.alvo)}</select>`)}
   ${campo('Grau', `<select id="oc-grau">${optsFixas(GRAUS, o.grau || NSA, null)}</select>`)}${campo('Ação', `<select id="oc-acao">${optsFixas(ACOES, o.acao || NSA, null)}</select>`)}${campo('Consequência', `<select id="oc-cons">${optsFixas(CONSEQ, o.consequencia || NSA, null)}</select>`)}</div>
   ${campo('Descrição *', `<textarea id="oc-desc" class="cresce" rows="3">${esc(o.descricao)}</textarea>`, 'larg')}
@@ -2277,26 +2366,21 @@ function fichaOcorrencia() {
     : `<button class="btn" id="oc-salvar">Salvar</button>${edAb ? '' : '<button class="btn sec" id="oc-editar-ab">Editar</button>'}${fech ? '<button class="btn sec" id="oc-reabrir">Reabrir</button>' : vfech ? '<button class="btn verm" id="oc-fechar">Fechar</button>' : '<button class="btn verm" id="oc-iniciar-fech">Fechar</button>'}<button class="btn perigo" id="oc-apg">Excluir</button><button class="btn sec" id="oc-msg1">Copiar mensagem de abertura</button>${vfech ? '<button class="btn sec" id="oc-msg2">Copiar mensagem de fechamento</button>' : ''}`;
   return `<section class="card" data-form>${cab}${blocoAb}${blocoVinc}${blocoFech}<div class="linha barra-oc">${barra}</div></section>`;
 }
-// estágio da ocorrência nova: o último registrado (vistoria ou outra ocorrência) até a data, nos talhões da abrangência
-function estagioDaVistoria(o) {
-  const ord = x => Math.max(ordemEstadio(x.estadio), x.estadio_r ? ordemEstadio(x.estadio_r) : -1) * 1000 + ordemEstadio(x.estadio);
-  const c = todos('ocorrencia', x => x.estadio && x.data_ocorrencia && x.data_ocorrencia <= o.data_ocorrencia && (x.talhoes || []).some(t => (o.talhoes || []).includes(t)))
-    .sort((a, b) => b.data_ocorrencia.localeCompare(a.data_ocorrencia) || ord(b) - ord(a))[0];
-  if (c) Object.assign(o, { estadio: c.estadio, estadio_r: c.estadio_r || '', estadio_txt: c.estadio_txt || '' });
-}
 // 2 - Vincular ocorrência: escolhe a natureza e vê as ocorrências do mesmo plano com a descrição
 function blocoVincularOc(o) {
   if (!o.plano_id) return `<div class="bloco" id="oc-bloco-vinc"><div class="tit"><span class="n">2</span>Vincular ocorrência <small class="muted">(opcional)</small></div><div class="nota">Escolha o plano na abertura para ver as ocorrências.</div></div>`;
   const nat = o._relNat !== undefined ? o._relNat : (o.relacionada_id ? ((pegaMesmoApagado('ocorrencia', o.relacionada_id) || {}).natureza || '') : '');
-  const lst = todos('ocorrencia', x => x.plano_id === o.plano_id && x.id !== o.id && (!nat || x.natureza === nat)).sort((a, b) => (b.data_ocorrencia || '').localeCompare(a.data_ocorrencia || '') || b.numero - a.numero);
+  const bq = norm(o._relBusca || ''), lst = todos('ocorrencia', x => x.plano_id === o.plano_id && x.id !== o.id && !ehVistoria(x) && (!nat || x.natureza === nat) && (!bq || norm(x.numero + ' ' + x.descricao + ' ' + talhoesOcTxt(x)).includes(bq))).sort((a, b) => (b.data_ocorrencia || '').localeCompare(a.data_ocorrencia || '') || b.numero - a.numero);
   const sel = o.relacionada_id ? pegaMesmoApagado('ocorrencia', o.relacionada_id) : null;
   const linha = x => `<label class="vinc ${x.id === o.relacionada_id ? 'on' : ''}"><input type="radio" name="oc-rel" value="${x.id}" ${x.id === o.relacionada_id ? 'checked' : ''}>
     <span><b>Nº ${x.numero}</b> · ${esc(x.natureza)} · ${fdata(x.data_ocorrencia)} · ${esc(talhoesOcTxt(x))} ${badgeStatus(x.situacao)}<small>${esc(x.descricao || '(sem descrição)')}</small></span></label>`;
+  const abre = !!o._relFiltros, filtrando = !!(nat || bq);
   return `<div class="bloco" id="oc-bloco-vinc"><div class="tit"><span class="n">2</span>Vincular ocorrência <small class="muted">(opcional)</small></div>
-  <div class="grade">${campo('Natureza da ocorrência a vincular', `<select id="oc-relnat">${optsFixas(NATUREZAS, nat, 'Todas')}</select>`)}</div>
+  <div class="vinc-lista" style="margin-bottom:8px"><label class="vinc ${!o.relacionada_id ? 'on' : ''}"><input type="radio" name="oc-rel" value="" ${!o.relacionada_id ? 'checked' : ''}><span><b>Nenhuma</b></span></label></div>
   ${sel ? `<div class="nota">Vinculada a: <b>Nº ${sel.numero}</b> · ${esc(sel.natureza)} · ${fdata(sel.data_ocorrencia)}</div>` : ''}
-  <div class="vinc-lista"><label class="vinc ${!o.relacionada_id ? 'on' : ''}"><input type="radio" name="oc-rel" value="" ${!o.relacionada_id ? 'checked' : ''}><span><b>Nenhuma</b></span></label>
-  ${lst.map(linha).join('') || '<div class="nota">Nenhuma ocorrência desta natureza no plano.</div>'}</div></div>`;
+  <button type="button" class="mini" id="oc-relfiltros">${abre ? 'Esconder filtros' : 'Filtros e busca'}${!abre && filtrando ? ' · filtrando' : ''}</button>
+  ${abre ? `<div class="grade" style="margin-top:8px">${campo('Natureza', `<select id="oc-relnat">${optsFixas(NATUREZAS, nat, 'Todas')}</select>`)}${campo('Buscar', `<input id="oc-relbusca" type="search" placeholder="Nº, descrição ou talhão" value="${esc(o._relBusca || '')}">`)}</div>` : ''}
+  <div class="vinc-lista" style="margin-top:8px">${lst.map(linha).join('') || '<div class="nota">Nenhuma ocorrência com estes filtros no plano.</div>'}</div></div>`;
 }
 // resumo da abertura (ocorrência já aberta): só leitura, com botão para editar
 function resumoAberturaOc(o) {
@@ -2310,7 +2394,7 @@ function resumoAberturaOc(o) {
   const rel = o.relacionada_id ? pegaMesmoApagado('ocorrencia', o.relacionada_id) : null;
   const extra = [temValor(o.grau) && 'Grau ' + o.grau, temValor(o.acao) && o.acao, temValor(o.consequencia) && o.consequencia].filter(Boolean).map(esc).join(' · ');
   return `<div class="bloco" id="oc-resumo-ab"><div class="tit"><span class="n">1</span>Abertura</div>
-  <dl class="oc-res">${it('Plano', pl ? esc(nomePlano(pl)) : '')}${it('Natureza e alvo', `${esc(o.natureza)} · ${esc(o.alvo)}`)}${it('Data da ocorrência', fdata(o.data_ocorrencia))}${it('Data ideal de conclusão', o.data_ideal ? fdata(o.data_ideal) : '')}${it('Estágio', esc(estTxt(o)))}${it('Grau, ação e consequência', extra)}${it('Talhões', tal, 1)}${it('Descrição', `<span style="white-space:pre-wrap">${esc(o.descricao)}</span>`, 1)}${it('Produtos recomendados', prods, 1)}${it('Variáveis', vars, 1)}${it('Ocorrência relacionada', rel ? `Nº ${rel.numero} · ${esc(rel.natureza)}` : '', 1)}</dl></div>`;
+  <dl class="oc-res">${it('Plano', pl ? esc(nomePlano(pl)) : '')}${it('Natureza e alvo', `${esc(o.natureza)} · ${esc(o.alvo)}`)}${it('Data da ocorrência', fdata(o.data_ocorrencia))}${it('Anexos', anexosVivos(o).length ? htmlAnexos(o, false) : '', 1)}${it('Localização', o.geo ? `${esc(txtGeo(o.geo))} <small class="muted">· capturado em ${new Date(o.geo.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small><br><a href="${linkMapa(o.geo)}" target="_blank" rel="noopener">ver no mapa</a> · <a href="${linkRota(o.geo)}" target="_blank" rel="noopener">como chegar</a>` : '')}${it('Estágio nesta data <small class="muted">(guia Estágios)</small>', estagiosNaDataOc(o))}${it('Data ideal de conclusão', o.data_ideal ? fdata(o.data_ideal) : '')}${it('Estágio', esc(estTxt(o)))}${it('Grau, ação e consequência', extra)}${it('Talhões', tal, 1)}${it('Descrição', `<span style="white-space:pre-wrap">${esc(o.descricao)}</span>`, 1)}${it('Produtos recomendados', prods, 1)}${it('Variáveis', vars, 1)}${it('Ocorrência relacionada', rel ? `Nº ${rel.numero} · ${esc(rel.natureza)}` : '', 1)}</dl></div>`;
 }
 function lerFormOc() {
   const o = ED, g = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
@@ -2329,7 +2413,7 @@ function lerFormOc() {
 }
 function validarAbertura(o) {
   if (!o.plano_id) return 'Escolha o plano.'; if (!o.natureza) return 'Escolha a natureza.'; if (!o.alvo) return 'Escolha o alvo.';
-  if (!o.abrangencia) return 'Escolha a abrangência.'; if (!o.talhoes.length) return 'Escolha o(s) talhão(ões).';
+  if (!o.abrangencia) return 'Escolha a abrangência.'; if (o.abrangencia === 'Fazenda inteira' && !o.fazenda_id) return 'Escolha a fazenda na caixa Fazenda.'; if (!o.talhoes.length) return 'Escolha o(s) talhão(ões).';
   if (!o.data_ocorrencia) return 'Informe a data da ocorrência.';
   if (o.natureza !== 'Informativa' && o.data_ideal && o.data_ideal < o.data_ocorrencia) return 'A data de conclusão não pode ser antes da data da ocorrência.';
   if (!o.descricao) return 'Descreva a ocorrência.';
@@ -2348,12 +2432,12 @@ let gravandoOc = false;
 async function gravarOc(reabrirTalhoes) {
   if (gravandoOc) return null; gravandoOc = true;
   try {
-  const o = ED; const nova = !o.id; delete o._novaToken; delete o._produtor; delete o._relNat;
-  if (nova && !o.estadio) estagioDaVistoria(o); if (o.situacao === 'Aberta') o.data_fechamento = '';
+  const o = ED; const nova = !o.id; delete o._novaToken; delete o._produtor; delete o._relNat; const fzTela = o._fazenda, cuTela = o._cultura; delete o._fazenda; delete o._cultura; delete o._geoNova; delete o._relFiltros; delete o._relBusca;
+  if (o.situacao === 'Aberta') o.data_fechamento = ''; // o estágio fica só o que foi digitado (nada é preenchido automaticamente)
   if (nova) { o.numero = proximoNumero(); CONFIG.seq_ocorrencia = o.numero; await salvarConfig(); }
   const obj = JSON.parse(JSON.stringify(o)); if (!nova) Object.assign(MEM.ocorrencia.get(o.id) || {}, obj);
   const r = await salvar('ocorrencia', nova ? obj : MEM.ocorrencia.get(o.id));
-  ED = JSON.parse(JSON.stringify(r)); sujo = false;
+  ED = JSON.parse(JSON.stringify(r)); ED._fazenda = fzTela; ED._cultura = cuTela; sujo = false;
   if (reabrirTalhoes && r.situacao === 'Aberta') await reabrirTalhoesAuto(r);
   return r;
   } finally { gravandoOc = false; }
@@ -2362,13 +2446,16 @@ function ligarOcorrencia() {
   const o = ED;
   const refaz = () => { lerFormOc(); rerender(); };
   const pd = $('#oc-prod'); if (pd) pd.onchange = () => { lerFormOc(); o._produtor = pd.value; const pls = todos('plano', p => p.produtor_id === pd.value);
-    o.plano_id = pls.length === 1 ? pls[0].id : ''; o.talhoes = []; o.relacionada_id = ''; o.maquinas = []; o.funcionarios = []; rerender(); };
+    o.plano_id = pls.length === 1 ? pls[0].id : ''; o.talhoes = []; o._fazenda = undefined; o._cultura = undefined; o.relacionada_id = ''; o.maquinas = []; o.funcionarios = []; rerender(); };
   const rn = $('#oc-relnat'); if (rn) rn.onchange = () => { lerFormOc(); o._relNat = rn.value; rerender(); };
+  const rf = $('#oc-relfiltros'); if (rf) rf.onclick = () => { lerFormOc(); o._relFiltros = !o._relFiltros; rerender(); };
+  const rb = $('#oc-relbusca'); if (rb) rb.oninput = () => { lerFormOc(); o._relBusca = rb.value; const pos = rb.selectionStart; rerender(); const nb = $('#oc-relbusca'); if (nb) { nb.focus(); nb.setSelectionRange(pos, pos); } };
   $$('input[name="oc-rel"]').forEach(r => r.onchange = () => { lerFormOc(); rerender(); });
   const cresce = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; };
   $$('textarea.cresce').forEach(t => { cresce(t); t.addEventListener('input', () => cresce(t)); });
-  ['oc-plano', 'oc-nat', 'oc-abr'].forEach(id => { const el = $('#' + id); if (el) el.onchange = () => { if (id === 'oc-plano') { lerFormOc(); const pp = pega('plano', o.plano_id); if (pp) o._produtor = pp.produtor_id; o.talhoes = []; o.relacionada_id = ''; o.maquinas = []; o.funcionarios = []; rerender(); } else refaz(); }; });
-  const fz = $('#oc-faz'); if (fz) fz.onchange = refaz;
+  ['oc-plano', 'oc-nat', 'oc-abr'].forEach(id => { const el = $('#' + id); if (el) el.onchange = () => { if (id === 'oc-plano') { lerFormOc(); const pp = pega('plano', o.plano_id); if (pp) o._produtor = pp.produtor_id; o.talhoes = []; o._fazenda = undefined; o._cultura = undefined; o.relacionada_id = ''; o.maquinas = []; o.funcionarios = []; rerender(); } else refaz(); }; });
+  ligarGeoOc(refaz); ligarAnexos(o);
+  const fz = $('#oc-faz'); if (fz) fz.onchange = refaz; const cu = $('#oc-cult'); if (cu) cu.onchange = refaz;
   const t1 = $('#oc-tal1'); if (t1) t1.onchange = refaz; $$('[data-octal]').forEach(c => c.onchange = refaz);
   const ligaProd = () => {
     $$('[data-ocprem]').forEach(b => b.onclick = () => { lerFormOc(); o.produtos.splice(+b.dataset.ocprem, 1); rerender(); });
@@ -2437,7 +2524,8 @@ function mensagemOc(o, tipo) {
     if (pl) L.push(`Plano: ${anoPl(pl)} ${safraPl(pl)}`);
     L.push(`Talhões: ${talhoesOcTexto(o)}`);
     L.push(`Data: ${fdata(o.data_ocorrencia)}`);
-    if (o.estadio) L.push(`Estágio: ${o.estadio}`);
+    if (o.geo) L.push(`Local: ${linkMapa(o.geo)}`);
+    if (anexosVivos(o).length) L.push(`Anexos: ${resumoAnexos(o)} (no Controle de Safra)`);
     L.push([`Alvo: ${o.alvo}`, temValor(o.grau) && `Grau: ${o.grau}`, temValor(o.acao) && `Ação: ${o.acao}`].filter(Boolean).join(' | '));
     if (temValor(o.consequencia)) L.push(`Consequência: ${o.consequencia}`);
     L.push(''); L.push(o.descricao || '');
@@ -2541,7 +2629,7 @@ function faixaVariedade(tps) {
   return `<div class="faixa-var"><span>Variedades</span>${[...grupos.entries()].map(([k, ts]) => `<small><b>${k ? esc(nomeItem(k)) : 'não informada'}</b> · ${esc(ts.join(', '))}</small>`).join('')}</div>`;
 }
 function faixaPlantio(ref, tpsCult) {
-  if (!ref.data) return `<div class="faixa-dap alerta">Sem data de plantio nos talhões desta cultura. Para ver o DAP, abra o Plano de safra, clique no talhão e preencha o campo Data de plantio.</div>`;
+  if (!ref.data) return `<div class="faixa-dap alerta">Sem data de plantio nos talhões desta cultura. Para ver o DAP, abra o Plano Safra, clique no talhão e preencha o campo Data de plantio.</div>`;
   const hoje = difDias(ref.data, hojeISO());
   return `<div class="faixa-dap"><div><span>Plantio</span><b>${fdata(ref.data)}</b>${ref.ultima !== ref.data ? `<small>talhões de ${fdata(ref.data)} a ${fdata(ref.ultima)}; DAP contado do mais antigo</small>` : ''}</div>
     <div><span>Hoje</span><b>${hoje >= 0 ? hoje + ' DAP' : (-hoje) + ' dias para o plantio'}</b><small>${fdata(hojeISO())}</small></div>
@@ -2584,7 +2672,7 @@ TELAS.recomendacoes = main => {
   const seg = (k, ops) => `<div class="segmento" role="group">${ops.map(v => `<button type="button" class="${FRC[k] === v ? 'on' : ''}" data-seg="${k}" data-v="${v}">${v}</button>`).join('')}</div>`;
   const area = tpsCult.reduce((s, x) => s + (x.area_plantada || 0), 0);
   let corpo;
-  if (!planos.length) corpo = '<div class="card vazio">Ainda não há plano de safra. Crie um em Safra → Plano de safra para montar as recomendações.</div>';
+  if (!planos.length) corpo = '<div class="card vazio">Ainda não há plano de safra. Crie um em Safra → Plano Safra para montar as recomendações.</div>';
   else if (!culturas.length) corpo = '<div class="card vazio">Os talhões deste plano ainda não têm cultura. Abra o plano e informe a cultura de cada talhão.</div>';
   else corpo = FRC.modo === 'Planejado' ? quadroRealizado(pl, tpsCult, 'Aberta') + quadroPlanejado(pl, tpsCult) : quadroRealizado(pl, tpsCult, 'Fechada');
   main.innerHTML = topo('Safra', 'Visão de recomendações') + `<section class="card filtros-reco">
@@ -2592,7 +2680,7 @@ TELAS.recomendacoes = main => {
     ${campo('Cultura', `<select id="rc-cult">${opts(culturas.map(c => ({ v: c, t: nomeItem(c) })), FRC.cultura, culturas.length ? null : '—')}</select>`)}
 </div>
     <div class="filtros-linha rc-linha2">${campo('Fazenda', `<select id="rc-faz">${opts(fazs.map(id => ({ v: id, t: (pegaMesmoApagado('fazenda', id) || {}).nome || '' })).sort((a, b) => a.t.localeCompare(b.t, 'pt-BR')), FRC.fazenda, fazs.length > 1 ? 'Todas' : null)}</select>`)}
-    <div class="campo rc-tal-c"><label>Talhão</label><select id="rc-tal">${opts(tpsCult.map(x => ({ v: x.id, t: `${FRC.fazenda ? (pegaMesmoApagado('talhao', x.talhao_id) || {}).nome : nomeTalhao(x.talhao_id)} · ${farea(x.area_plantada)} ha` })).sort((a, b) => a.t.localeCompare(b.t, 'pt-BR', { numeric: true })), FRC.talhao, FRC.modo === 'Realizado' ? 'Todos' : null)}</select></div>
+    <div class="campo rc-tal-c"><label>Talhão</label><select id="rc-tal">${optsTalhoesAgrup(tpsCult.map(x => itemTP(x)), FRC.talhao, FRC.modo === 'Realizado' ? 'Todos' : null)}</select></div>
     <div class="campo rc-visao"><label>Visão</label>${seg('modo', ['Planejado', 'Realizado'])}</div></div>
     ${pl && FRC.cultura ? `<div class="nota">${esc(nomeItem(FRC.cultura))} · ${tpsCult.length} talhão(ões) · ${farea(area)} ha. ${FRC.modo === 'Planejado' ? 'Em cima: as recomendações planejadas (ainda não aplicadas) deste talhão, com os produtos; toque num produto para mudar a dose e use "Passar para realizado" quando a recomendação inteira for aplicada. Embaixo: o programa-modelo do talhão (opcional).' : 'Só as recomendações já aplicadas, pela data real da aplicação. As planejadas ficam na visão Planejado.'}</div>` : ''}
   </section>${corpo}${legendaClasses()}`;
@@ -2602,6 +2690,7 @@ TELAS.recomendacoes = main => {
   const fz = $('#rc-faz'); if (fz) fz.onchange = e => { FRC.fazenda = e.target.value; FRC.talhao = ''; rerender(); };
   $$('[data-seg]').forEach(b => b.onclick = () => { FRC[b.dataset.seg] = b.dataset.v; rerender(); });
   if (pl && FRC.cultura) FRC.modo === 'Planejado' ? ligarPlanejado(pl, tpsCult) : $$('[data-iroc]').forEach(b => b.onclick = () => ir('ocorrencias', b.dataset.iroc));
+  $$('[data-etp]').forEach(b => b.onclick = e => { e.stopPropagation(); editarEstagios(b.dataset.etp, b.dataset.ed); });
   $$('[data-rcp]').forEach(b => b.onclick = () => { const [id, i] = b.dataset.rcp.split('|'); editarProdutoReco(id, +i); });
   $$('[data-addoc]').forEach(b => b.onclick = () => acrescentarProdutoReco(b.dataset.addoc));
   $$('[data-realizar]').forEach(b => b.onclick = () => passarParaRealizado(b.dataset.realizar));
@@ -2614,7 +2703,7 @@ function quadroPlanejado(pl, tpsCult) {
   const realizados = ocorrenciasReco(pl, [tp]), ref = referenciaPlantio([tp]);
   const outrosCom = tpsCult.filter(x => x.id !== tp.id && programaDe(pl.id, FRC.cultura, x.id));
   const mesmos = ap => { const k = chaveAplicacao(prog, ap); return tpsCult.filter(x => { if (x.id === tp.id) return false; const g = programaDe(pl.id, FRC.cultura, x.id); return g && (g.aplicacoes || []).some(a => chaveAplicacao(g, a) === k); }); };
-  const feito = (ap, prodId) => realizados.some(o => o.estadio === ap.estadio && (o.produtos || []).some(x => x.produto_id === prodId));
+  const feito = (ap, prodId) => realizados.some(o => (o.estadio_programa || o.estadio) === ap.estadio && (o.produtos || []).some(x => x.produto_id === prodId));
   const col = (ap, k) => {
     const its = prog.itens.map((it, i) => ({ it, i })).filter(x => x.it.ap === ap.id).sort((a, b) => porClasse(a.it.produto_id, b.it.produto_id));
     return `<div class="coluna"><div class="col-cab"><button type="button" class="col-titulo" title="Mudar data ou estágio" data-edap="${ap.id}">${cabData(ap.data, ap.estadio, ref.data, k ? aps[k - 1].data : '')}</button><button type="button" class="mais" title="Adicionar produto" data-addp="${ap.id}">+</button></div>
@@ -2654,7 +2743,7 @@ function ligarPlanejado(pl, tpsCult) {
   $$('[data-gerar]').forEach(b => b.onclick = () => {
     const prog = programaDe(pl.id, FRC.cultura, FRC.talhao), ap = prog.aplicacoes.find(a => a.id === b.dataset.gerar), todosTps = talhoesPlano(pl.id), k = chaveAplicacao(prog, ap);
     const ids = tpsCult.filter(x => { if (x.id === FRC.talhao) return true; const g = programaDe(pl.id, FRC.cultura, x.id); return g && (g.aplicacoes || []).some(a => chaveAplicacao(g, a) === k); }).map(x => x.id), inteiro = ids.length === todosTps.length;
-    NOVA_OC = { plano_id: pl.id, natureza: 'Recomendação', alvo: 'Lavoura', estadio: ap.estadio, data_ideal: ap.data >= hojeISO() ? ap.data : '', talhoes: ids, abrangencia: ids.length === 1 ? 'Um talhão' : inteiro ? 'Plano inteiro' : 'Vários talhões',
+    NOVA_OC = { plano_id: pl.id, natureza: 'Recomendação', alvo: 'Lavoura', estadio_programa: ap.estadio, data_ideal: ap.data >= hojeISO() ? ap.data : '', talhoes: ids, abrangencia: ids.length === 1 ? 'Um talhão' : inteiro ? 'Plano inteiro' : 'Vários talhões',
       descricao: `Aplicação em ${ap.estadio} (${nomeItem(FRC.cultura)}) prevista para ${fdata(ap.data)}, conforme programa planejado.`,
       produtos: prog.itens.filter(it => it.ap === ap.id).map(it => ({ produto_id: it.produto_id, dose_rec: it.dose, dose_apl: null, unidade_dose: '' })) };
     ED = null; ir('ocorrencias', 'nova');
@@ -2673,7 +2762,7 @@ async function copiarPrograma(pl, tpsCult, deId) {
   const origem = programaDe(pl.id, FRC.cultura, deId), alvos = tpsCult.filter(x => x.id !== deId);
   const corpo = `<div class="nota">Copiar o programa de ${esc(nomeTalhao((pega('talhao_plano', deId) || {}).talhao_id))} (${(origem.aplicacoes || []).length} aplicação(ões)) para:</div>
   <label class="chk"><input type="checkbox" id="m-cptodos"> <b>Todos os talhões desta cultura</b></label>
-  <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${alvos.map(x => `<label class="chk"><input type="checkbox" data-cpt="${x.id}"> ${esc(nomeTalhao(x.talhao_id))} · ${farea(x.area_plantada)} ha${programaDe(pl.id, FRC.cultura, x.id) && (programaDe(pl.id, FRC.cultura, x.id).aplicacoes || []).length ? ' <small class="muted">(já tem programa: será substituído)</small>' : ''}</label>`).join('')}</div>
+  <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${alvos.map(x => `<label class="chk"><input type="checkbox" data-cpt="${x.id}"> ${esc(rotTalhao(pegaMesmoApagado('talhao', x.talhao_id), x.area_plantada))}${programaDe(pl.id, FRC.cultura, x.id) && (programaDe(pl.id, FRC.cultura, x.id).aplicacoes || []).length ? ' <small class="muted">(já tem programa: será substituído)</small>' : ''}</label>`).join('')}</div>
   <div class="nota">As cópias são independentes: mudar o programa de um talhão depois não muda os outros.</div>`;
   const res = await modal('Copiar para outros talhões', corpo, [{ txt: 'Copiar', val: true }, { txt: 'Cancelar', val: false, cls: 'sec' }], {
     onAbrir: m => { $('#m-cptodos', m).onchange = e => $$('[data-cpt]', m).forEach(c => c.checked = e.target.checked); },
@@ -2686,7 +2775,7 @@ async function copiarPrograma(pl, tpsCult, deId) {
 }
 async function copiarDeOutro(pl, tpsCult, paraId) {
   const fontes = tpsCult.filter(x => x.id !== paraId && (programaDe(pl.id, FRC.cultura, x.id) || {}).aplicacoes?.length);
-  const corpo = `<div class="nota">Escolha o talhão de onde copiar o programa:</div><div style="display:flex;flex-direction:column;gap:6px">${fontes.map((x, i) => `<label class="chk"><input type="radio" name="m-cpde" value="${x.id}" ${i ? '' : 'checked'}> ${esc(nomeTalhao(x.talhao_id))} <small class="muted">· ${programaDe(pl.id, FRC.cultura, x.id).aplicacoes.length} aplicação(ões)</small></label>`).join('')}</div>`;
+  const corpo = `<div class="nota">Escolha o talhão de onde copiar o programa:</div><div style="display:flex;flex-direction:column;gap:6px">${fontes.map((x, i) => `<label class="chk"><input type="radio" name="m-cpde" value="${x.id}" ${i ? '' : 'checked'}> ${esc(rotTalhao(pegaMesmoApagado('talhao', x.talhao_id), x.area_plantada))} <small class="muted">· ${programaDe(pl.id, FRC.cultura, x.id).aplicacoes.length} aplicação(ões)</small></label>`).join('')}</div>`;
   const res = await modal('Copiar de outro talhão', corpo, [{ txt: 'Copiar', val: true }, { txt: 'Cancelar', val: false, cls: 'sec' }], { coletar: m => ($('input[name="m-cpde"]:checked', m) || {}).value });
   if (!res || !res.dados) return;
   await salvarVarios([{ t: 'programa', obj: gravarCopiaPrograma(programaDe(pl.id, FRC.cultura, res.dados), pl, paraId) }]);
@@ -2737,7 +2826,7 @@ function tabelaDapDea(tps) {
     const pl0 = plantioTP(tp); let ant = '', n = 0;
     todos('ocorrencia', o => o.natureza === 'Recomendação' && o.situacao === 'Fechada' && (o.talhoes || []).includes(tp.id)).map(o => ({ o, d: dataAplicacao(o) })).sort((a, b) => a.d.localeCompare(b.d) || a.o.numero - b.o.numero).forEach(({ o, d }) => {
       const dp = pl0 ? difDias(pl0, d) : null, dea = ant ? difDias(ant, d) : null; ant = d; n++;
-      linhas.push(`<tr><td>${esc(nomeTalhao(tp.talhao_id))}</td><td class="num">${n}ª</td><td>${fdata(d)}</td><td class="num">${dp == null ? '—' : dp}</td><td class="num">${dea == null ? '—' : dea}</td><td class="num">${Math.max(difDias(d, hojeISO()), 0)}</td><td>${esc(estTxt(o))}</td>
+      linhas.push(`<tr><td>${esc(nomeTalhao(tp.talhao_id))}</td><td class="num">${n}ª</td><td>${fdata(d)}</td><td class="num">${dp == null ? '—' : dp}</td><td class="num">${dea == null ? '—' : dea}</td><td class="num">${Math.max(difDias(d, hojeISO()), 0)}</td><td>${estTxt(o) ? esc(estTxt(o)) : (() => { const v = estagioNaData(tp, d); return v ? `${esc(estTxt(v))} <small class="muted">(vistoria ${fdata(v.data_ocorrencia).slice(0, 5)})</small>` : '—'; })()}</td>
       <td><button type="button" class="link" data-iroc="${o.id}">Nº ${o.numero}</button> <small class="muted">${esc((o.produtos || []).map(x => (pegaMesmoApagado('produto', x.produto_id) || {}).nome).filter(Boolean).join(', '))}</small></td></tr>`);
     });
   });
@@ -2751,16 +2840,16 @@ function tabelaEstadios(tps) {
   const ordem = e => { const m = String(e).match(/^(VE|VC|V(\d+)|R(\d)(?:\.(\d))?)/); if (!m) return -1; return m[1] === 'VE' ? 0 : m[1] === 'VC' ? 1 : m[2] ? 1 + +m[2] : 100 + +m[3] * 10 + +(m[4] || 0); };
   tps.forEach(tp => {
     const pl0 = plantioTP(tp), porData = new Map();
-    todos('ocorrencia', o => fen(o.estadio) && (o.talhoes || []).includes(tp.id)).sort((a, b) => (a.data_ocorrencia || '').localeCompare(b.data_ocorrencia || '') || (a.natureza === 'Informativa' ? -1 : 1))
-      .forEach(o => { const d = o.data_ocorrencia; if (!porData.has(d)) porData.set(d, o); }); // um registro por data (vistoria primeiro)
+    const ord = x => Math.max(ordem(x.estadio), x.estadio_r ? ordem(x.estadio_r) : -1) * 1000 + ordem(x.estadio); // R manda; empate pelo V
+    todos('ocorrencia', o => ehLeituraEstagio(o) && (o.talhoes || []).includes(tp.id)).sort((a, b) => (a.data_ocorrencia || '').localeCompare(b.data_ocorrencia || '') || (a.natureza === 'Informativa' ? -1 : 1) || (a.numero || 0) - (b.numero || 0))
+      .forEach(o => { const d = o.data_ocorrencia, a = porData.get(d); if (!a) porData.set(d, { o, n: 1 }); else { a.n++; if (ord(o) > ord(a.o)) a.o = o; } }); // um registro por data: o mais avançado
     let ant = null;
-    [...porData.entries()].forEach(([d, o]) => {
-      const ord = x => Math.max(ordem(x.estadio), x.estadio_r ? ordem(x.estadio_r) : -1) * 1000 + ordem(x.estadio); // R manda; empate pelo V
-      if (ant && ord(o) <= ant.ord) return; // mesmo estágio (ou registro mais atrasado que o anterior): não é mudança
+    [...porData.entries()].forEach(([d, { o, n }]) => {
+      if (ant && ord(o) === ant.ord) return; // mesmo estágio da leitura anterior: não é mudança
       const txt = (String(o.descricao || '').match(/Vistoria de est[áa][dg]ios em [^:]+:\s*([^.]+)\./) || [])[1] || o.estadio;
       linhas.push(`<tr><td>${esc(nomeTalhao(tp.talhao_id))}</td><td>${fdata(d)}</td><td><b>${esc(estTxt(o))}</b>${txt !== o.estadio && txt !== estTxt(o) ? ` <small class="muted">${esc(txt)}</small>` : ''}</td><td class="num">${pl0 ? difDias(pl0, d) : '—'}</td>
-      <td class="num">${ant ? difDias(ant.d, d) : '—'}</td><td>${ant ? `${esc(ant.e)} → ${esc(estTxt(o))}` : (pl0 ? 'plantio → ' + esc(estTxt(o)) : '')}</td><td><button type="button" class="link" data-iroc="${o.id}">Nº ${o.numero}</button> <small class="muted">${esc(o.natureza)}</small></td></tr>`);
-      ant = { d, e: estTxt(o), ord: ord(o) }; (marcos[tp.id] = marcos[tp.id] || []).push({ d, e: estTxt(o), txt, o });
+      <td class="num">${ant ? difDias(ant.d, d) : '—'}</td><td>${ant ? `${esc(ant.e)} → ${esc(estTxt(o))}` : (pl0 ? 'plantio → ' + esc(estTxt(o)) : '')}</td><td>${ehVistoria(o) ? `<button type="button" class="link" data-etp="${tp.id}" data-ed="${d}">Vistoria</button>` : `<button type="button" class="link" data-iroc="${o.id}">Nº ${o.numero}</button> <small class="muted">${esc(o.natureza)}</small>`}</td></tr>`);
+      ant = { d, e: estTxt(o), ord: ord(o) }; (marcos[tp.id] = marcos[tp.id] || []).push({ d, e: estTxt(o), txt, o, n });
     });
   });
   const bt = '<button type="button" class="btn sec" id="rc-vist">+ Registrar estágios (vistoria)</button>';
@@ -2773,7 +2862,7 @@ function tabelaEstadios(tps) {
 async function registrarVistoria(pl, tps) {
   const corpo = `<div class="grade g2">${campo('Data da vistoria *', `<input type="date" id="m-vd" value="${hojeISO()}">`)}</div>
   <div class="nota">Escreva do seu jeito: <b>V3</b>, <b>V6/V7 x R1-</b>, <b>VE/V1</b>, <b>R5.1</b>. Deixe em branco os talhões que não foram vistos.</div>
-  <div class="lista-vist">${tps.map(tp => { const u = ultimoEstadio(tp); return `<div class="campo"><label>${esc(nomeTalhao(tp.talhao_id))}${u ? ` <small class="muted">último: ${esc(u.txt)} em ${fdata(u.d).slice(0, 5)}</small>` : ''}</label><input data-vt="${tp.id}" placeholder="ex.: V6/V7 x R1-" autocomplete="off"></div>`; }).join('')}</div>`;
+  <div class="lista-vist">${tps.map(tp => { const u = ultimoEstadio(tp); return `<div class="campo"><label>${esc(rotTalhao(pegaMesmoApagado('talhao', tp.talhao_id), tp.area_plantada))}${u ? ` <small class="muted">último: ${esc(u.txt)} em ${fdata(u.d).slice(0, 5)}</small>` : ''}</label><input data-vt="${tp.id}" placeholder="ex.: V6/V7 x R1-" autocomplete="off"></div>`; }).join('')}</div>`;
   const res = await modal('Registrar estágios', corpo, [{ txt: 'Registrar', val: true }, { txt: 'Cancelar', val: false, cls: 'sec' }], { largo: true,
     validar: (v, m) => { const d = $('#m-vd', m).value; if (!d) return 'Informe a data.'; if (d > hojeISO()) return 'A data não pode ser futura.';
       const cheios = $$('[data-vt]', m).filter(i => i.value.trim()); if (!cheios.length) return 'Preencha o estágio de pelo menos um talhão.';
@@ -2786,12 +2875,12 @@ async function registrarVistoria(pl, tps) {
     const o = { plano_id: pl.id, natureza: 'Informativa', alvo: 'Lavoura', abrangencia: 'Um talhão', talhoes: [x.tp], fazenda_id: '', data_ocorrencia: d, estadio: lt.estadio, estadio_r: lt.estadio_r, estadio_txt: lt.estadio_txt,
       grau: '', acao: '', consequencia: '', data_ideal: '', relacionada_id: '', descricao: `Vistoria de estágios em ${fdata(d)}: ${lt.estadio_txt}.${dp != null ? ` ${dp} dias desde o plantio.` : ''}`,
       produtos: [], variaveis: [], maquinas: [], funcionarios: [], situacao: 'Fechada', data_real: '', data_fechamento: d, atendimento: '', pontualidade: '', impacto: 'Não se aplica', obs_fechamento: 'Registro de vistoria (estágio fenológico).' };
-    o.numero = proximoNumero(); CONFIG.seq_ocorrencia = o.numero; await salvarConfig(); await salvar('ocorrencia', o);
+    o.vistoria = true; await salvar('ocorrencia', o); // vistoria não usa número de ocorrência
   }
   toast(`Estágios registrados: ${l.length} talhão(ões).`); rerender();
 }
 function ultimoEstadio(tp) {
-  const o = todos('ocorrencia', x => x.estadio && /^(VE|VC|V\d|R\d)/.test(x.estadio) && (x.talhoes || []).includes(tp.id)).sort((a, b) => (b.data_ocorrencia || '').localeCompare(a.data_ocorrencia || ''))[0];
+  const o = todos('ocorrencia', x => ehLeituraEstagio(x) && (x.talhoes || []).includes(tp.id)).sort((a, b) => (b.data_ocorrencia || '').localeCompare(a.data_ocorrencia || ''))[0];
   return o ? { d: o.data_ocorrencia, txt: estTxt(o) } : null;
 }
 // evolução dos estágios: uma linha por talhão só com os balões registrados (estágio · DAP · data) e os dias entre eles
@@ -2799,7 +2888,7 @@ function baloesEstagios(tps, marcos) {
   const hoje = hojeISO(), fase = o => o.estadio_r || /^R/.test(o.estadio) ? 'r' : 'v';
   const linhas = tps.map(tp => {
     const pl = plantioTP(tp), ms = marcos[tp.id] || [], u = ultimoRegistroEstadio(tp), dv = u ? difDias(u.data_ocorrencia, hoje) : null;
-    const bs = ms.map((m, i) => `${i ? `<span class="bl-int">+${difDias(ms[i - 1].d, m.d)} d</span>` : ''}<button type="button" class="bl ${fase(m.o)}${i === ms.length - 1 ? ' at' : ''}" data-iroc="${m.o.id}" title="Abrir a ocorrência Nº ${m.o.numero}"><b>${esc(m.e)}</b><small>${pl ? difDias(pl, m.d) + ' DAP · ' : ''}${fdata(m.d).slice(0, 5)}</small></button>`).join('');
+    const bs = ms.map((m, i) => `${i ? `<span class="bl-int">+${difDias(ms[i - 1].d, m.d)} d</span>` : ''}<button type="button" class="bl ${fase(m.o)}${i === ms.length - 1 ? ' at' : ''}" data-iroc="${m.o.id}" data-etp="${tp.id}" data-ed="${m.d}" title="Editar o estágio de ${fdata(m.d)}"><b>${esc(m.e)}</b>${m.n > 1 ? `<sup class="mk-n" title="${m.n} leituras neste dia">${m.n}</sup>` : ''}<small>${pl ? difDias(pl, m.d) + ' DAP · ' : ''}${fdata(m.d).slice(0, 5)}</small></button>`).join('');
     return `<div class="bl-lin"><div class="bl-tn"><span>${esc(nomeTalhao(tp.talhao_id).replace(/^.*?[–-]\s*/, ''))}</span><small>${pl ? `${fdata(pl).slice(0, 5)} · ${difDias(pl, hoje)} DAP` : 'sem plantio'}</small></div>
       <div class="bl-bs">${bs || '<span class="muted">nenhum estágio registrado</span>'}</div><div class="bl-vi ${dv != null && dv > 7 ? 'atrasado' : ''}">${dv != null ? `há ${dv} d` : '—'}</div></div>`;
   }).join('');
@@ -2816,7 +2905,7 @@ function graficoEstadios(tps, marcos) {
     // balões perto demais: o seguinte avança para a direita (mínimo ~7% da largura)
     { let ant = -99; pts.forEach(m => { const v = Math.max(0, Math.min(100, m.dp / max * 100)); m.xl = Math.min(97, Math.max(v, ant + 9)).toFixed(2) + '%'; ant = parseFloat(m.xl); }); }
     const seg = pts.map((m, i) => { const fim = i + 1 < pts.length ? pts[i + 1].dp : h; return `<i class="seg ${cor(m)}" style="left:${x(m.dp)};width:calc(${x(fim)} - ${x(m.dp)})"></i>`; }).join('');
-    const mk = pts.map((m, i) => `<button type="button" class="mk ${cor(m)}" style="left:${m.xl}" data-iroc="${m.o.id}" title="${esc(fdata(m.d))} · ${esc(m.txt)} · ${m.dp} DAP"><b>${esc(m.e)}<span>${m.dp} DAP</span></b></button>${i ? `<em class="int" style="left:calc((${pts[i - 1].xl} + ${m.xl}) / 2)">+${m.dp - pts[i - 1].dp} d</em>` : ''}`).join('') + (pts.length && h > pts[pts.length - 1].dp ? `<em class="int ate-hoje" style="left:calc((${pts[pts.length - 1].xl} + ${x(h)}) / 2)" title="Dias desde a última avaliação até hoje">+${h - pts[pts.length - 1].dp} d</em>` : '');
+    const mk = pts.map((m, i) => `<button type="button" class="mk ${cor(m)}" style="left:${m.xl}" data-iroc="${m.o.id}" data-etp="${tp.id}" data-ed="${m.d}" title="${esc(fdata(m.d))} · ${esc(m.txt)} · ${m.dp} DAP"><b>${esc(m.e)}${m.n > 1 ? `<sup class="mk-n" title="${m.n} leituras neste dia">${m.n}</sup>` : ''}<span>${m.dp} DAP</span></b></button>${i ? `<em class="int" style="left:calc((${pts[i - 1].xl} + ${m.xl}) / 2)">+${m.dp - pts[i - 1].dp} d</em>` : ''}`).join('') + (pts.length && h > pts[pts.length - 1].dp ? `<em class="int ate-hoje" style="left:calc((${pts[pts.length - 1].xl} + ${x(h)}) / 2)" title="Dias desde a última avaliação até hoje">+${h - pts[pts.length - 1].dp} d</em>` : '');
     return `<div class="evo-lin"><div class="evo-nome">${esc(nomeTalhao(tp.talhao_id).replace(/^.*?[–-]\s*/, ''))} <small>plantio ${fdata(pl).slice(0, 5)} · hoje ${h} DAP${ms.length ? ' · ' + esc(ms[ms.length - 1].e) : ''}</small></div>
       <div class="evo-barra"><i class="hoje" style="left:0"></i><span class="hoje-t" style="left:0;transform:none">plantio · ${fdata(pl).slice(0, 5)}</span><i class="base" style="width:${x(h)}"></i>${(r => r ? `<i class="base rep" style="left:${x(r.dp)};width:calc(${x(h)} - ${x(r.dp)})"></i>` : '')(pts.find(m => cor(m) === 'rep'))}<i class="hoje" style="left:${x(h)}"></i><span class="hoje-t" style="left:${x(h)}">hoje · ${h}</span>${mk}</div></div>`;
   }).join('');
@@ -2828,7 +2917,7 @@ function graficoEstadios(tps, marcos) {
     let ant = GAP_PL - GAP; pts.forEach(m => { m.y = Math.max(py(m.dp), ant + GAP); ant = m.y; });
     const hy = Math.max(py(h), pts.length ? ant + GAP : GAP_PL), altura = hy + 24, px = v => v.toFixed(1) + 'px';
     const seg = pts.map((m, i) => { const fim = i + 1 < pts.length ? pts[i + 1].y : hy; return `<i class="seg ${cor(m)}" style="top:${px(m.y)};height:${px(fim - m.y)}"></i>`; }).join('');
-    const mk = pts.map((m, i) => `<button type="button" class="vmk ${cor(m)}" style="top:${px(m.y)}" data-iroc="${m.o.id}"><b>${esc(m.e)}<span>${m.dp} DAP</span></b><span>${fdata(m.d).slice(0, 5)}</span></button>${i ? `<em class="vint" style="top:${px((pts[i - 1].y + m.y) / 2)}">+${m.dp - pts[i - 1].dp} d</em>` : ''}`).join('') + (pts.length && h > pts[pts.length - 1].dp ? `<em class="vint ate-hoje" style="top:${px((pts[pts.length - 1].y + hy) / 2)}" title="Dias desde a última avaliação até hoje">+${h - pts[pts.length - 1].dp} d</em>` : '');
+    const mk = pts.map((m, i) => `<button type="button" class="vmk ${cor(m)}" style="top:${px(m.y)}" data-iroc="${m.o.id}" data-etp="${tp.id}" data-ed="${m.d}"><b>${esc(m.e)}${m.n > 1 ? `<sup class="mk-n" title="${m.n} leituras neste dia">${m.n}</sup>` : ''}<span>${m.dp} DAP</span></b><span>${fdata(m.d).slice(0, 5)}</span></button>${i ? `<em class="vint" style="top:${px((pts[i - 1].y + m.y) / 2)}">+${m.dp - pts[i - 1].dp} d</em>` : ''}`).join('') + (pts.length && h > pts[pts.length - 1].dp ? `<em class="vint ate-hoje" style="top:${px((pts[pts.length - 1].y + hy) / 2)}" title="Dias desde a última avaliação até hoje">+${h - pts[pts.length - 1].dp} d</em>` : '');
     const r0 = pts.find(m => cor(m) === 'rep');
     return `<div class="vcard"><div class="evo-nome">${esc(nomeTalhao(tp.talhao_id).replace(/^.*?[–-]\s*/, ''))}</div>
       <div class="vtrilho" style="height:${px(altura)}"><i class="vbase" style="height:${px(hy)}"></i>${r0 ? `<i class="vbase rep" style="top:${px(r0.y)};height:${px(hy - r0.y)}"></i>` : ''}<i class="vpl-m"></i><span class="vpl">plantio · ${fdata(pl).slice(0, 5)}</span><i class="vhoje" style="top:${px(hy)}"></i><span class="vhoje-t" style="top:${px(hy)}">hoje · ${h} DAP</span>${mk}</div></div>`;
@@ -2949,7 +3038,7 @@ function quadroRealizado(pl, tpsCult, sit = 'Fechada') {
   // DEA no cabeçalho só com um talhão escolhido: dias desde a aplicação realizada anterior
   const antReal = ci => { if (!FRC.talhao || !grupos[cols[ci]].some(o => o.situacao === 'Fechada')) return ''; for (let j = ci - 1; j >= 0; j--) if (grupos[cols[j]].some(o => o.situacao === 'Fechada')) return cols[j]; return ''; };
   return `<section class="card"><div class="cab"><h2>${plan ? 'Recomendações planejadas' : 'Realizado'} · ${esc(nomeItem(FRC.cultura))}</h2><div class="nota">${oc.length} recomendação(ões)</div></div>${plan ? '' : faixaPlantio(ref, FRC.talhao ? tpsCult.filter(x => x.id === FRC.talhao) : tpsCult)}<div class="quadro">${cols.map((k, ci) => { const g = grupos[k].sort((a, b) => a.numero - b.numero);
-    return `<div class="coluna"><div class="col-cab"><div class="col-titulo">${cabData(k, [...new Set(g.map(o => estTxt(o)).filter(Boolean))].join(', '), ref.data, antReal(ci), g.some(o => o.situacao === 'Fechada') ? Math.max(difDias(k, hojeISO()), 0) : null)}</div></div><div class="col-corpo">
+    return `<div class="coluna"><div class="col-cab"><div class="col-titulo">${cabData(k, [...new Set(g.map(o => estTxt(o) || o.estadio_programa).filter(Boolean))].join(', '), ref.data, antReal(ci), g.some(o => o.situacao === 'Fechada') ? Math.max(difDias(k, hojeISO()), 0) : null)}</div></div><div class="col-corpo">
     ${g.map(o => [...(o.produtos || [])].sort((a, b) => porClasse(a.produto_id, b.produto_id)).map(x => { const pr = pegaMesmoApagado('produto', x.produto_id), apl = o.situacao === 'Fechada';
       const dose = apl && x.dose_apl != null ? x.dose_apl : x.dose_rec;
       return cartaoProduto(pr, `${fdose(dose) || '—'} ${esc(x.unidade_dose || unidadeDose(pr))}`, '', `data-rcp="${o.id}|${o.produtos.indexOf(x)}" title="Nº ${o.numero} · ${apl ? 'aplicado' : 'aberta'} — tocar para editar" style="${apl ? '' : 'border-style:dashed'}"`); }).join('') + `<button type="button" class="add-prod" data-addoc="${o.id}" title="Acrescentar produto na ocorrência Nº ${o.numero}">+ Produto <small>Nº ${o.numero}</small></button>${plan ? `<button type="button" class="btn pq realizar" data-realizar="${o.id}" title="Marcar a recomendação inteira como aplicada">Passar para realizado <small>Nº ${o.numero}</small></button>` : ''}`).join('')}
@@ -2957,14 +3046,28 @@ function quadroRealizado(pl, tpsCult, sit = 'Fechada') {
 }
 
 // ---------- guia Estágios: todos os talhões juntos ----------
-const FES = { produtor: '', plano: '', cultura: '' };
+const FES = { produtor: '', plano: '', cultura: '', fazenda: '' };
 function faseEstadio(o) { return !o ? '' : (o.estadio_r || /^R/.test(o.estadio)) ? 'rep' : /^V(E|C)/.test(o.estadio) ? 'emer' : 'veg'; }
 // estágio atual = o mais avançado já registrado (o estágio não volta); R manda sobre V; empate: o registro mais recente
 function ordemEstadio(e) { const m = String(e || '').match(/^(VE|VC|V(\d+)|R(\d)(?:\.(\d))?)/); if (!m) return -1; return m[1] === 'VE' ? 0 : m[1] === 'VC' ? 1 : m[2] ? 1 + +m[2] : 100 + +m[3] * 10 + +(m[4] || 0); }
+// leitura de estágio = vistoria registrada (+ Estágio) ou recomendação com estágio na visita.
+// Observações e orientações só "carimbam" o estágio que já estava valendo e não contam como leitura.
+const ehLeituraEstagio = o => /^(VE|VC|V\d|R\d)/.test(o.estadio || '') && (o.natureza === 'Recomendação' || o.vistoria === true || /^Vistoria de est[áa][dg]ios em /.test(o.descricao || ''));
+function estagiosNaDataOc(o) { // texto só de consulta: a leitura da guia Estágios valendo na data da ocorrência, por talhão
+  const l = (o.talhoes || []).map(id => pegaMesmoApagado('talhao_plano', id)).filter(Boolean).map(tp => ({ tp, v: o.data_ocorrencia ? estagioNaData(tp, o.data_ocorrencia) : null })).filter(x => x.v);
+  if (!l.length) return '';
+  const um = x => `${esc(estTxt(x.v))} <small class="muted">· lido em ${fdata(x.v.data_ocorrencia).slice(0, 5)}</small>`;
+  return (o.talhoes || []).length === 1 ? um(l[0]) : l.slice(0, 6).map(x => `${esc(nomeCurtoTP(x.tp))}: ${um(x)}`).join('<br>') + (l.length > 6 ? ` <small class="muted">e mais ${l.length - 6}</small>` : '');
+}
+function estagioNaData(tp, d) { // leitura de estágio valendo numa data (a última até ela)
+  const ord = x => Math.max(ordemEstadio(x.estadio), x.estadio_r ? ordemEstadio(x.estadio_r) : -1) * 1000 + ordemEstadio(x.estadio);
+  return todos('ocorrencia', x => ehLeituraEstagio(x) && (x.talhoes || []).includes(tp.id) && x.data_ocorrencia && x.data_ocorrencia <= d)
+    .sort((a, b) => b.data_ocorrencia.localeCompare(a.data_ocorrencia) || ord(b) - ord(a))[0] || null;
+}
 function ultimoRegistroEstadio(tp) {
   const ord = x => Math.max(ordemEstadio(x.estadio), x.estadio_r ? ordemEstadio(x.estadio_r) : -1) * 1000 + ordemEstadio(x.estadio);
-  return todos('ocorrencia', x => x.estadio && /^(VE|VC|V\d|R\d)/.test(x.estadio) && (x.talhoes || []).includes(tp.id) && x.data_ocorrencia)
-    .sort((a, b) => ord(b) - ord(a) || b.data_ocorrencia.localeCompare(a.data_ocorrencia) || (a.natureza === 'Informativa' ? -1 : 1))[0] || null;
+  return todos('ocorrencia', x => ehLeituraEstagio(x) && (x.talhoes || []).includes(tp.id) && x.data_ocorrencia)
+    .sort((a, b) => b.data_ocorrencia.localeCompare(a.data_ocorrencia) || ord(b) - ord(a) || (a.natureza === 'Informativa' ? -1 : 1))[0] || null; // a leitura mais recente manda (igual ao último balão da linha do tempo)
 }
 TELAS.estadios = main => {
   if (!pega('plano', FES.plano) && pega('plano', FRC.plano)) FES.plano = FRC.plano;
@@ -2973,9 +3076,11 @@ TELAS.estadios = main => {
   const culturas = [...new Set(tps.map(x => x.cultura_id).filter(Boolean))].sort((a, b) => nomeItem(a).localeCompare(nomeItem(b), 'pt-BR'));
   if (!culturas.includes(FES.cultura)) FES.cultura = culturas.includes(FRC.cultura) ? FRC.cultura : culturas[0] || '';
   // talhões na ordem de plantio (mais antigo primeiro, da esquerda para a direita); sem data de plantio vão para o fim
-  const tpsCult = tps.filter(x => x.cultura_id === FES.cultura).sort((a, b) => (plantioTP(a) || '9999').localeCompare(plantioTP(b) || '9999') || nomeTalhao(a.talhao_id).localeCompare(nomeTalhao(b.talhao_id), 'pt-BR')), hoje = hojeISO();
+  const fazsEs = [...new Set(tps.filter(x => x.cultura_id === FES.cultura).map(fazTP))].map(id => pegaMesmoApagado('fazenda', id)).filter(Boolean).sort(porNome);
+  if (FES.fazenda && !fazsEs.some(f => f.id === FES.fazenda)) FES.fazenda = ''; if (fazsEs.length === 1) FES.fazenda = fazsEs[0].id;
+  const tpsCult = tps.filter(x => x.cultura_id === FES.cultura && (!FES.fazenda || fazTP(x) === FES.fazenda)).sort((a, b) => (plantioTP(a) || '9999').localeCompare(plantioTP(b) || '9999') || nomeTalhao(a.talhao_id).localeCompare(nomeTalhao(b.talhao_id), 'pt-BR')), hoje = hojeISO();
   let corpo;
-  if (!planos.length) corpo = '<div class="card vazio">Ainda não há plano de safra. Crie um em Safra → Plano de safra.</div>';
+  if (!planos.length) corpo = '<div class="card vazio">Ainda não há plano de safra. Crie um em Safra → Plano Safra.</div>';
   else if (!tpsCult.length) corpo = '<div class="card vazio">Os talhões deste plano ainda não têm cultura. Abra o plano e informe a cultura de cada talhão.</div>';
   else {
     const nomeFase = { rep: 'Reprodutivo', veg: 'Vegetativo', emer: 'Emergência' };
@@ -2986,7 +3091,7 @@ TELAS.estadios = main => {
         <div class="est-fase">${o ? nomeFase[f] : 'Sem estágio registrado'}</div>
         <dl><div><dt>Plantio</dt><dd>${pl0 ? fdata(pl0).slice(0, 5) : '—'}</dd></div><div><dt>Hoje</dt><dd>${pl0 ? difDias(pl0, hoje) + ' DAP' : '—'}</dd></div>
         <div><dt>Visto em</dt><dd class="${dv != null && dv > 7 ? 'atrasado' : ''}">${o ? `${fdata(o.data_ocorrencia).slice(0, 5)} <small>(há ${dv} d)</small>` : '—'}</dd></div></dl>
-        <button type="button" class="btn sec" data-vist1="${tp.id}" title="Registrar estágio deste talhão">+ Estágio</button></div>`;
+        <button type="button" class="btn sec" data-vist1="${tp.id}" title="Registrar estágio deste talhão">+ Estágio</button><button type="button" class="btn sec" data-ested="${tp.id}" title="Corrigir ou excluir estágios deste talhão">Editar</button></div>`;
     }).join('');
     corpo = `<section class="card"><div class="cab"><h2>Estágio atual · ${esc(nomeItem(FES.cultura))}</h2><div class="nota">${tpsCult.length} talhão(ões) · ${farea(tpsCult.reduce((a, x) => a + (x.area_plantada || 0), 0))} ha</div></div>
       <div class="est-grade">${cards}</div>
@@ -2995,15 +3100,54 @@ TELAS.estadios = main => {
   }
   main.innerHTML = topo('Safra', 'Estágios') + `<section class="card filtros-reco"><div class="filtros-linha">
     ${htmlProdutorPlano(FES, 'es')}
-    ${campo('Cultura', `<select id="es-cult">${opts(culturas.map(c => ({ v: c, t: nomeItem(c) })), FES.cultura, culturas.length ? null : '—')}</select>`)}</div></section>${corpo}`;
-  ligarProdutorPlano(FES, 'es', () => { FES.cultura = ''; });
-  $('#es-cult').onchange = e => { FES.cultura = e.target.value; rerender(); };
+    ${campo('Cultura', `<select id="es-cult">${opts(culturas.map(c => ({ v: c, t: nomeItem(c) })), FES.cultura, culturas.length ? null : '—')}</select>`)}
+    ${campo('Fazenda', `<select id="es-faz" ${fazsEs.length ? '' : 'disabled'}>${opts(fazsEs.map(f => ({ v: f.id, t: f.nome })), FES.fazenda, fazsEs.length > 1 ? 'Todas' : (fazsEs.length ? null : '—'))}</select>`)}</div></section>${corpo}`;
+  ligarProdutorPlano(FES, 'es', () => { FES.cultura = ''; FES.fazenda = ''; });
+  $('#es-cult').onchange = e => { FES.cultura = e.target.value; FES.fazenda = ''; rerender(); };
+  $('#es-faz').onchange = e => { FES.fazenda = e.target.value; rerender(); };
   const bv = $('#rc-vist'); if (bv) bv.onclick = () => registrarVistoria(pl, tpsCult);
   // tocar (ou passar o mouse) numa linha realça o talhão, como em Vincular ocorrência
   $$('.bl-lin').forEach(l => l.addEventListener('click', e => { if (e.target.closest('.bl')) return; const on = l.classList.contains('on'); $$('.bl-lin.on').forEach(x => x.classList.remove('on')); if (!on) l.classList.add('on'); }));
   $$('[data-vist1]').forEach(b => b.onclick = () => registrarVistoria(pl, tpsCult.filter(x => x.id === b.dataset.vist1)));
   $$('[data-iroc]').forEach(b => b.onclick = () => ir('ocorrencias', b.dataset.iroc));
+  $$('[data-etp]').forEach(b => b.onclick = e => { e.stopPropagation(); editarEstagios(b.dataset.etp, b.dataset.ed); });
+  $$('[data-ested]').forEach(b => b.onclick = () => editarEstagios(b.dataset.ested));
 };
+// ---------- editar / excluir leituras de estágio de um talhão (vistorias); recomendações com estágio só aparecem para consulta ----------
+async function editarEstagios(tpId, dia) {
+  const tp = pega('talhao_plano', tpId), pl0 = plantioTP(tp), fen = e => /^(VE|VC|V\d+|R\d)/.test(e || '');
+  const regs = todos('ocorrencia', o => ehLeituraEstagio(o) && (o.talhoes || []).includes(tpId) && (!dia || o.data_ocorrencia === dia))
+    .sort((a, b) => (b.data_ocorrencia || '').localeCompare(a.data_ocorrencia || '') || (b.numero || 0) - (a.numero || 0));
+  if (!regs.length) return toast('Nenhum estágio registrado neste talhão.', 1);
+  const vist = o => o.natureza !== 'Recomendação';
+  const linha = o => vist(o) ? `<tr data-eo="${o.id}"><td>${o.numero ? `Nº ${o.numero}` : 'Vistoria'}</td>
+      <td><input type="date" class="e-d" value="${o.data_ocorrencia}" max="${hojeISO()}"></td><td><input class="e-t" value="${esc(estTxt(o))}" style="min-width:120px"></td>
+      <td><label class="chk"><input type="checkbox" class="e-x"> excluir</label></td></tr>`
+    : `<tr data-eo="${o.id}" data-rec="1"><td><button type="button" class="link" data-eabre="${o.id}">Nº ${o.numero}</button></td><td>${fdata(o.data_ocorrencia)} <small class="muted">recomendação</small></td><td><input class="e-t" value="${esc(estTxt(o))}" style="min-width:120px"></td>
+      <td><label class="chk"><input type="checkbox" class="e-x"> tirar estágio</label></td></tr>`;
+  const corpo = `<div class="nota" style="margin-top:0">Talhão <span style="font-weight:400">${esc(rotTalhao(pegaMesmoApagado('talhao', tp.talhao_id), tp.area_plantada))}</span>${pl0 ? ` · plantio ${fdata(pl0)}` : ''}${dia ? ` · leituras de ${fdata(dia)}` : ''}</div>
+    <div class="rolagem"><table class="t ed-est"><thead><tr><th>Nº</th><th>Data</th><th>Estágio</th><th></th></tr></thead><tbody>${regs.map(linha).join('')}</tbody></table></div>
+    <div class="nota">Escreva do seu jeito: V3, V6/V7 x R1-, R5.1. Quando há duas leituras no mesmo dia, o balão mostra a mais avançada.</div>`;
+  const res = await modal('Editar estágios', corpo, [{ txt: 'Salvar', val: true }, { txt: 'Cancelar', val: false, cls: 'sec' }], { largo: true,
+    onAbrir: m => $$('[data-eabre]', m).forEach(b => b.onclick = () => { modalResolver(false); ir('ocorrencias', b.dataset.eabre); }),
+    validar: (v, m) => { for (const tr of $$('[data-eo]', m)) { if ($('.e-x', tr).checked) continue; const d = tr.dataset.rec ? hojeISO() : $('.e-d', tr).value, t = $('.e-t', tr).value.trim();
+        if (!d) return 'Informe a data.'; if (d > hojeISO()) return 'A data não pode ser futura.'; if (!t || !lerEstadio(t)) return `Não entendi "${t}". Use V1, V6/V7 x R1-, R5.1…`; } return true; },
+    coletar: m => $$('[data-eo]', m).map(tr => ({ id: tr.dataset.eo, rec: !!tr.dataset.rec, d: tr.dataset.rec ? pega('ocorrencia', tr.dataset.eo).data_ocorrencia : $('.e-d', tr).value, t: $('.e-t', tr).value.trim(), x: $('.e-x', tr).checked })) });
+  if (!res) return;
+  const muda = [];
+  for (const r of res.dados.filter(r => r.x && r.rec)) { const c = JSON.parse(JSON.stringify(pega('ocorrencia', r.id))); if (!c.estadio_programa) c.estadio_programa = c.estadio; Object.assign(c, { estadio: '', estadio_r: '', estadio_txt: '' }); muda.push({ t: 'ocorrencia', obj: c }); }
+  const sai = res.dados.filter(r => r.x && !r.rec);
+  for (const r of res.dados.filter(r => !r.x)) { const o = pega('ocorrencia', r.id), lt = lerEstadio(r.t);
+    if (o.data_ocorrencia === r.d && estTxt(o) === lt.estadio_txt && o.estadio === lt.estadio) continue;
+    const c = JSON.parse(JSON.stringify(o)), velha = c.data_ocorrencia; Object.assign(c, { data_ocorrencia: r.d, estadio: lt.estadio, estadio_r: lt.estadio_r, estadio_txt: lt.estadio_txt });
+    if (/^Vistoria de est[áa][dg]ios em /.test(c.descricao || '')) { const dp = pl0 ? difDias(pl0, r.d) : null; c.descricao = `Vistoria de estágios em ${fdata(r.d)}: ${lt.estadio_txt}.${dp != null ? ` ${dp} dias desde o plantio.` : ''}`; }
+    if (c.data_fechamento === velha) c.data_fechamento = r.d;
+    muda.push({ t: 'ocorrencia', obj: c }); }
+  if (sai.length && !await confirma('Excluir estágios', `Tem certeza? ${sai.length} leitura(s) vão para a lixeira (podem ser restauradas por 30 dias em Configurações): ${sai.map(r => { const x = pega('ocorrencia', r.id); return `${estTxt(x)} de ${fdata(x.data_ocorrencia)}`; }).join(', ')}.`, 'Excluir', 1)) return;
+  if (muda.length) await salvarVarios(muda);
+  for (const r of sai) await paraLixeira('ocorrencia', r.id);
+  toast(muda.length || sai.length ? `Estágios: ${muda.length} corrigido(s), ${sai.length} excluído(s).` : 'Nada foi alterado.'); rerender();
+}
 // ---------- importar uma aplicação planejada para dentro de uma ocorrência ----------
 function aplicacoesPlanejadas(planoId, talhoes) {
   const r = [], vistos = new Map(), filtro = talhoes && talhoes.length ? new Set(talhoes) : null;
@@ -3026,7 +3170,7 @@ async function importarDoPrograma(o) {
   if (!res) return false;
   const x = lista[res.dados];
   if (!o.natureza) o.natureza = 'Recomendação';
-  o.estadio = x.ap.estadio; if (!o.data_ideal && x.ap.data >= (o.data_ocorrencia || hoje)) o.data_ideal = x.ap.data;
+  o.estadio_programa = x.ap.estadio; if (!o.data_ideal && x.ap.data >= (o.data_ocorrencia || hoje)) o.data_ideal = x.ap.data;
   o.produtos = (o.produtos || []).filter(p => p.produto_id);
   x.its.forEach(it => { if (!o.produtos.some(p => p.produto_id === it.produto_id)) o.produtos.push({ produto_id: it.produto_id, dose_rec: it.dose, dose_apl: null, unidade_dose: '' }); });
   if (!o.descricao) o.descricao = `Aplicação em ${x.ap.estadio} (${nomeItem(x.prog.cultura_id)}) conforme programa planejado.`;
@@ -3034,7 +3178,7 @@ async function importarDoPrograma(o) {
 }
 
 'use strict';
-const FPN = { produtor: '', anosafra: '', fazenda: '', talhao: '', natureza: '', situacao: '', busca: '', ordem: 'Atraso' };
+const FPN = { produtor: '', plano: '', cultura: '', fazenda: '', talhao: '', natureza: '', situacao: '', busca: '', ordem: 'Atraso' };
 const ORD_GRAU = { 'Alto': 3, 'Médio': 2, 'Baixo': 1 };
 const NEG = ['Desfavorável', 'Grave', 'Severa'];
 // indicadores: base(fechadas) -> [valor, n] ; n = 0 desabilita
@@ -3069,7 +3213,7 @@ function guiaInicial() {
     ['Produtor', 'Nome e CPF', todos('produtor').length > 0, "ir('produtores','novo')"],
     ['Fazenda', 'Estado e município', !!faz, "ir('fazendas','novo')"],
     ['Talhão', 'Área, produtor e posse', todos('contrato').length > 0, faz ? `ir('fazendas','${faz.id}')` : "ir('fazendas','novo')"],
-    ['Plano de safra', 'Ano, safra e talhões', todos('plano').length > 0, "NOVO=null;ir('planos','novo')"],
+    ['Plano Safra', 'Ano, safra e talhões', todos('plano').length > 0, "NOVO=null;ir('planos','novo')"],
     ['Ocorrência', 'A primeira visita registrada', todos('ocorrencia').length > 0, "ED=null;NOVA_OC=null;ir('ocorrencias','nova')"],
   ];
   const feitas = E.filter(e => e[2]).length; if (feitas === E.length) return '';
@@ -3141,7 +3285,199 @@ function lerSync() {
 }
 function gravarSync() { return new Promise((ok, falha) => { const tx = idb.transaction('dados', 'readwrite'); tx.objectStore('dados').put(JSON.parse(JSON.stringify(SYNC))); tx.oncomplete = ok; tx.onerror = () => falha(tx.error); }); }
 const MODO_ARQUIVO = location.protocol === 'file:'; // versão de desenvolvimento aberta direto do computador
-const syncConfigurado = () => !MODO_ARQUIVO && !!(SYNC && SYNC.token && SYNC.dono && SYNC.repo);
+const syncConfigurado = () => !!(SYNC && SYNC.token && SYNC.dono && SYNC.repo);
+
+
+// ---------- anexos (fotos e arquivos das ocorrências) ----------
+// O conteúdo fica num banco à parte (ControleSafra-anexos); na ocorrência vai só a ficha: anexos: [{id, nome, tipo, bytes, em, foto, removido}].
+// Sincronização: o arquivo sobe para anexos/<id> no repositório privado; noutro aparelho desce quando for aberto.
+// Cópia (.json): os anexos vão juntos, fora de "dados", em "anexos".
+const ANX_DB = 'ControleSafra-anexos', ANX_MAX = 10 * 1024 * 1024, ANX_FOTO_LADO = 1600;
+const ANX_TIPOS_ARQ = '.pdf,.xls,.xlsx,.csv,.doc,.docx,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+let anxDb = null;
+function abrirAnexos() { if (anxDb) return Promise.resolve(anxDb); return new Promise((ok, no) => { const r = indexedDB.open(ANX_DB, 1); r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('anexos')) r.result.createObjectStore('anexos', { keyPath: 'id' }); }; r.onsuccess = () => { anxDb = r.result; ok(anxDb); }; r.onerror = () => no(r.error); }); }
+async function anxReq(modo, fn) { const db = await abrirAnexos(); return new Promise((ok, no) => { const tx = db.transaction('anexos', modo), q = fn(tx.objectStore('anexos')); tx.oncomplete = () => ok(q ? q.result : undefined); tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error); }); }
+const anxGet = id => anxReq('readonly', st => st.get(id));
+const anxPut = rec => anxReq('readwrite', st => st.put(rec));
+const anxDel = id => anxReq('readwrite', st => st.delete(id));
+const anxTodos = () => anxReq('readonly', st => st.getAll());
+const anexosVivos = o => (o.anexos || []).filter(a => !a.removido);
+function unirAnexos(a, b) { // junta as fichas dos dois lados; remoção vale
+  const m = new Map(); [...(a || []), ...(b || [])].forEach(x => { const y = m.get(x.id); m.set(x.id, y ? Object.assign({}, y, x, { removido: !!(y.removido || x.removido) }) : Object.assign({}, x)); });
+  return [...m.values()].sort((x, y) => (x.em || '').localeCompare(y.em || ''));
+}
+const mesmosAnexos = (a, b) => JSON.stringify(unirAnexos(a, [])) === JSON.stringify(unirAnexos(b, []));
+function resumoAnexos(o) { const v = anexosVivos(o), f = v.filter(x => x.foto).length, a = v.length - f; return [f && `${f} foto(s)`, a && `${a} arquivo(s)`].filter(Boolean).join(', '); }
+const fbytes = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+function abToB64(ab) { const u = new Uint8Array(ab); let bin = ''; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(bin); }
+function b64ToAb(b64) { const bin = atob(b64.replace(/\s/g, '')); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+async function miniDe(img) { // miniatura ~240 px (uns 15 KB): fica no aparelho mesmo depois de liberar a foto grande
+  const k = Math.min(1, 240 / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round((img.naturalWidth || img.width) * k)); c.height = Math.max(1, Math.round((img.naturalHeight || img.height) * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.7)); return b ? b.arrayBuffer() : null;
+}
+async function miniDeDados(dados, tipo) { try { const u = URL.createObjectURL(new Blob([dados], { type: tipo })); const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; }); const m = await miniDe(img); URL.revokeObjectURL(u); return m; } catch (e) { return null; } }
+async function reduzirFoto(file) { // ~1600 px no lado maior, JPEG 0,8; se o navegador não abrir a imagem, guarda o original
+  try {
+    const url = URL.createObjectURL(file); const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const k = Math.min(1, ANX_FOTO_LADO / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.8)); if (!blob) throw new Error('sem jpeg');
+    return { dados: await blob.arrayBuffer(), mini: await miniDe(img), tipo: 'image/jpeg', nome: (file.name || 'foto').replace(/\.[^.]+$/, '') + '.jpg' };
+  } catch (e) { return { dados: await file.arrayBuffer(), tipo: file.type || 'application/octet-stream', nome: file.name || 'foto' }; }
+}
+async function acrescentarAnexos(files, foto) {
+  const o = ED; if (!o) return; o.anexos = o.anexos || []; let n = 0; const grandes = [];
+  for (const f of files) {
+    if (!foto && f.size > ANX_MAX) { grandes.push(f.name); continue; }
+    const r = foto ? await reduzirFoto(f) : { dados: await f.arrayBuffer(), tipo: f.type || 'application/octet-stream', nome: f.name };
+    if (r.dados.byteLength > ANX_MAX) { grandes.push(f.name); continue; }
+    const id = uuid(), em = agoraISO();
+    await anxPut({ id, dados: r.dados, mini: r.mini || null, tipo: r.tipo, nome: r.nome, criado: em, enviado: false });
+    o.anexos.push({ id, nome: r.nome, tipo: r.tipo, bytes: r.dados.byteLength, em, foto: /^image\//.test(r.tipo) }); n++;
+  }
+  if (n) sujo = true;
+  if (grandes.length) aviso('Arquivo grande demais', `Cada anexo pode ter até ${fbytes(ANX_MAX)}. Ficaram de fora:\n${grandes.join('\n')}`);
+  else if (n) toast(`${n} anexo(s) acrescentado(s). Eles ficam gravados quando você salvar a ocorrência.`);
+}
+// conteúdo de um anexo: daqui, ou baixado do GitHub na primeira vez
+async function conteudoAnexo(meta) {
+  let r = await anxGet(meta.id); if (r && r.dados) return r;
+  if (typeof syncConfigurado !== 'function' || !syncConfigurado() || navigator.onLine === false) return null;
+  const q = await ghPedido(caminhoAnexo(meta.id), { headers: { Accept: 'application/vnd.github.raw+json' } }); if (!q.ok) return null;
+  const dados = await q.arrayBuffer();
+  r = Object.assign(r || { id: meta.id, tipo: meta.tipo, nome: meta.nome, criado: meta.em }, { dados, enviado: true, usado: agoraISO() });
+  if (meta.foto && !r.mini) r.mini = await miniDeDados(dados, meta.tipo);
+  await anxPut(r); return r;
+}
+async function urlMini(meta) { // miniatura guardada; sem ela, a foto inteira
+  const r = await anxGet(meta.id); if (r && r.mini) return URL.createObjectURL(new Blob([r.mini], { type: 'image/jpeg' }));
+  return urlAnexo(meta);
+}
+// liberar espaço: foto/arquivo que já está no GitHub há mais de N dias sai deste aparelho (fica a miniatura); volta ao abrir com internet.
+// No computador (arquivo) o padrão é guardar tudo; no celular, 30 dias.
+const diasAnexo = () => CONFIG.anexo_dias !== undefined ? +CONFIG.anexo_dias : (MODO_ARQUIVO ? 0 : 30);
+async function liberarEspacoAnexos(todosJa = false) {
+  const dias = diasAnexo(); if (!todosJa && !dias) return 0;
+  const lim = new Date(Date.now() - dias * 864e5).toISOString(); let n = 0;
+  for (const r of await anxTodos()) {
+    if (!r.dados || !r.enviado) continue;
+    if (!todosJa && ((r.usado || r.criado || '') > lim)) continue;
+    if (/^image\//.test(r.tipo || '') && !r.mini) r.mini = await miniDeDados(r.dados, r.tipo);
+    r.dados = null; await anxPut(r); URLS_ANX.delete(r.id); n++;
+  }
+  return n;
+}
+const URLS_ANX = new Map();
+async function urlAnexo(meta) { if (URLS_ANX.has(meta.id)) return URLS_ANX.get(meta.id); const r = await conteudoAnexo(meta); if (!r) return null; const u = URL.createObjectURL(new Blob([r.dados], { type: r.tipo || meta.tipo })); URLS_ANX.set(meta.id, u); return u; }
+function htmlAnexos(o, editar) {
+  const v = anexosVivos(o);
+  const item = a => `<div class="anx" data-anxid="${a.id}">${a.foto ? `<button type="button" class="anx-img" data-anxver="${a.id}" title="${esc(a.nome)}"><img alt="" data-anximg="${a.id}"></button>` : `<button type="button" class="anx-arq" data-anxver="${a.id}" title="${esc(a.nome)}"><b>${esc((a.nome.split('.').pop() || 'arq').toUpperCase())}</b><span>${esc(a.nome)}</span></button>`}
+    <small class="muted">${fbytes(a.bytes || 0)}</small>${editar ? `<button type="button" class="link verm" data-anxrem="${a.id}">Remover</button>` : ''}</div>`;
+  return `<div class="anx-lista">${v.map(item).join('')}${!v.length && !editar ? '<span class="muted">—</span>' : ''}</div>${editar ? `<div class="linha" style="margin-top:6px"><button type="button" class="btn sec pq" id="oc-anx-foto">+ Foto</button><button type="button" class="btn sec pq" id="oc-anx-arq">+ Arquivo</button>
+    <input type="file" id="oc-anx-ifoto" accept="image/*" multiple hidden><input type="file" id="oc-anx-iarq" accept="${ANX_TIPOS_ARQ}" multiple hidden></div><div class="nota">Fotos são reduzidas (até 1600 px, algumas centenas de KB). Arquivos (PDF, Excel, Word, CSV) até ${fbytes(ANX_MAX)}.</div>` : ''}`;
+}
+function ligarAnexos(o) { // miniaturas, abrir, remover e acrescentar
+  $$('[data-anximg]').forEach(async img => { const m = (o.anexos || []).find(a => a.id === img.dataset.anximg); if (!m) return; const u = await urlMini(m).catch(() => null); if (u) img.src = u; else img.closest('.anx').classList.add('sem'); });
+  $$('[data-anxver]').forEach(b => b.onclick = async () => { const m = (o.anexos || []).find(a => a.id === b.dataset.anxver); if (!m) return;
+    const u = await urlAnexo(m).catch(() => null); if (!u) return aviso('Anexo indisponível', 'Este anexo ainda não está neste aparelho. Sincronize com internet (ou importe a cópia que o contém) e tente de novo.');
+    if (m.foto) return modal(m.nome, `<img src="${u}" alt="" style="max-width:100%;max-height:70vh;display:block;margin:0 auto;border-radius:8px">`, [{ txt: 'Fechar', val: true }], { largo: true });
+    const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; if (!/pdf/.test(m.tipo)) a.download = m.nome; document.body.appendChild(a); a.click(); a.remove(); });
+  $$('[data-anxrem]').forEach(b => b.onclick = async () => { const m = (o.anexos || []).find(a => a.id === b.dataset.anxrem); if (!m) return;
+    if (!await confirma('Remover anexo', `Tem certeza que quer remover "${m.nome}" desta ocorrência? Vale depois de salvar.`, 'Remover', 1)) return; lerFormOc(); m.removido = true; sujo = true; rerender(); });
+  const pf = $('#oc-anx-foto'), pa = $('#oc-anx-arq'), inf = $('#oc-anx-ifoto'), ina = $('#oc-anx-iarq');
+  if (pf && inf) { pf.onclick = () => inf.click(); inf.onchange = async () => { lerFormOc(); await acrescentarAnexos([...inf.files], true); rerender(); }; }
+  if (pa && ina) { pa.onclick = () => ina.click(); ina.onchange = async () => { lerFormOc(); await acrescentarAnexos([...ina.files], false); rerender(); }; }
+}
+// anexos sem dono (ocorrência nova cancelada, anexo removido): saem deste aparelho depois de 1 dia
+async function limparAnexosSoltos() {
+  const usados = new Set(); for (const o of MEM.ocorrencia.values()) anexosVivos(o).forEach(a => usados.add(a.id));
+  if (ED) anexosVivos(ED).forEach(a => usados.add(a.id));
+  const lim = new Date(Date.now() - 864e5).toISOString();
+  for (const r of await anxTodos()) if (!usados.has(r.id) && (r.criado || '') < lim) await anxDel(r.id);
+}
+// sincronização: sobem os anexos que ainda não foram; os que já estão no GitHub ficam marcados aqui (não mexe na ocorrência)
+const caminhoAnexo = id => `/repos/${encodeURIComponent(SYNC.dono)}/${encodeURIComponent(SYNC.repo)}/contents/anexos/${encodeURIComponent(id)}`;
+async function enviarAnexos() {
+  const usados = new Set(); for (const o of MEM.ocorrencia.values()) anexosVivos(o).forEach(a => usados.add(a.id));
+  let ok = 0, falha = 0;
+  for (const r of await anxTodos()) {
+    if (r.enviado || !r.dados || !usados.has(r.id)) continue;
+    try {
+      const q = await ghPedido(caminhoAnexo(r.id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `Anexo · ${r.nome}`, content: abToB64(r.dados) }) });
+      if (q.ok || q.status === 422) { r.enviado = true; await anxPut(r); ok++; } else falha++;
+    } catch (e) { falha++; }
+  }
+  return { ok, falha };
+}
+// cópia (.json): anexos vão juntos e voltam na importação
+async function anexosParaCopia() {
+  const usados = new Map(); for (const o of MEM.ocorrencia.values()) anexosVivos(o).forEach(a => usados.set(a.id, a));
+  const out = []; for (const [id, m] of usados) { const r = await anxGet(id); if (r && r.dados) out.push({ id, nome: r.nome || m.nome, tipo: r.tipo || m.tipo, b64: abToB64(r.dados) }); }
+  return out;
+}
+async function anexosDaCopia(pac) {
+  let n = 0; for (const a of (Array.isArray(pac.anexos) ? pac.anexos : [])) {
+    if (!a || typeof a.id !== 'string' || !/^[A-Za-z0-9_.:-]{1,160}$/.test(a.id) || typeof a.b64 !== 'string') continue;
+    const ja = await anxGet(a.id); if (ja && ja.dados) continue;
+    await anxPut({ id: a.id, dados: b64ToAb(a.b64), tipo: a.tipo || '', nome: a.nome || 'anexo', criado: agoraISO(), enviado: false }); n++;
+  }
+  return n;
+}
+
+
+// ---------- exportar shapefile (QGIS) das ocorrências com localização ----------
+// .zip com .shp/.shx/.dbf/.prj/.cpg · pontos em WGS 84 (EPSG:4326) · atributos em UTF-8
+function crc32(u) { let c, t = crc32.t; if (!t) { t = crc32.t = new Uint32Array(256); for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } }
+  c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = t[(c ^ u[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipar(arqs) { // [{nome, dados: Uint8Array}] sem compressão
+  const enc = new TextEncoder(), partes = [], central = []; let off = 0;
+  for (const a of arqs) { const nm = enc.encode(a.nome), crc = crc32(a.dados), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, crc, true); h.setUint32(18, a.dados.length, true); h.setUint32(22, a.dados.length, true); h.setUint16(26, nm.length, true);
+    partes.push(new Uint8Array(h.buffer), nm, a.dados);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(16, crc, true); c.setUint32(20, a.dados.length, true); c.setUint32(24, a.dados.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    central.push(new Uint8Array(c.buffer), nm); off += 30 + nm.length + a.dados.length; }
+  const tamC = central.reduce((x, u) => x + u.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, arqs.length, true); e.setUint16(10, arqs.length, true); e.setUint32(12, tamC, true); e.setUint32(16, off, true);
+  return new Blob([...partes, ...central, new Uint8Array(e.buffer)], { type: 'application/zip' });
+}
+function shapePontos(pts, campos, linhas) { // pts [{x,y}], campos [{n, t:'C'|'N', l, d}], linhas [[valores]]
+  const n = pts.length, xs = pts.map(p => p.x), ys = pts.map(p => p.y), bb = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  const cab = (dv, palavras) => { dv.setInt32(0, 9994, false); dv.setInt32(24, palavras, false); dv.setInt32(28, 1000, true); dv.setInt32(32, 1, true); bb.forEach((v, i) => dv.setFloat64(36 + i * 8, v, true)); };
+  const shp = new DataView(new ArrayBuffer(100 + n * 28)), shx = new DataView(new ArrayBuffer(100 + n * 8));
+  cab(shp, (100 + n * 28) / 2); cab(shx, (100 + n * 8) / 2);
+  pts.forEach((p, i) => { const o = 100 + i * 28; shp.setInt32(o, i + 1, false); shp.setInt32(o + 4, 10, false); shp.setInt32(o + 8, 1, true); shp.setFloat64(o + 12, p.x, true); shp.setFloat64(o + 20, p.y, true);
+    shx.setInt32(100 + i * 8, o / 2, false); shx.setInt32(104 + i * 8, 10, false); });
+  const enc = new TextEncoder(), lenReg = 1 + campos.reduce((a, c) => a + c.l, 0), lenCab = 32 + 32 * campos.length + 1;
+  const dbf = new Uint8Array(lenCab + n * lenReg + 1), dv = new DataView(dbf.buffer), hj = new Date();
+  dbf[0] = 3; dbf[1] = hj.getFullYear() - 1900; dbf[2] = hj.getMonth() + 1; dbf[3] = hj.getDate(); dv.setUint32(4, n, true); dv.setUint16(8, lenCab, true); dv.setUint16(10, lenReg, true);
+  campos.forEach((c, i) => { const o = 32 + i * 32; enc.encode(c.n).forEach((b, k) => { dbf[o + k] = b; }); dbf[o + 11] = c.t.charCodeAt(0); dbf[o + 16] = c.l; dbf[o + 17] = c.d || 0; });
+  dbf[lenCab - 1] = 0x0D;
+  const corta = (txt, l) => { let t = String(txt ?? ''); while (enc.encode(t).length > l) t = t.slice(0, -1); return enc.encode(t); };
+  linhas.forEach((v, i) => { let o = lenCab + i * lenReg; dbf.fill(0x20, o, o + lenReg); o++;
+    campos.forEach((c, k) => { let b; if (c.t === 'N') { const s = v[k] == null || v[k] === '' || isNaN(v[k]) ? '' : (+v[k]).toFixed(c.d || 0); b = enc.encode(s.length > c.l ? s.slice(0, c.l) : s.padStart(c.l, ' ')); } else b = corta(String(v[k] ?? '').replace(/\s+/g, ' ').trim(), c.l);
+      dbf.set(b, o); o += c.l; }); });
+  dbf[dbf.length - 1] = 0x1A;
+  return { shp: new Uint8Array(shp.buffer), shx: new Uint8Array(shx.buffer), dbf };
+}
+const PRJ_WGS84 = 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
+function exportarShapeOc(lista) {
+  const os = lista.filter(o => o.geo && isFinite(o.geo.lat) && isFinite(o.geo.lon));
+  if (!os.length) return aviso('Exportar shape', 'Nenhuma ocorrência da lista atual tem localização capturada. Capture a localização na ocorrência (campo Localização) para ela entrar no shape.');
+  const tpsDe = o => (o.talhoes || []).map(id => pegaMesmoApagado('talhao_plano', id)).filter(Boolean), uniq = a => [...new Set(a.filter(Boolean))].join(', ');
+  const campos = [{ n: 'NUM', t: 'N', l: 6 }, { n: 'DATA', t: 'C', l: 10 }, { n: 'PRODUTOR', t: 'C', l: 80 }, { n: 'PLANO', t: 'C', l: 40 }, { n: 'CULTURA', t: 'C', l: 40 }, { n: 'FAZENDA', t: 'C', l: 80 },
+    { n: 'TALHAO', t: 'C', l: 120 }, { n: 'NATUREZA', t: 'C', l: 20 }, { n: 'ALVO', t: 'C', l: 30 }, { n: 'SITUACAO', t: 'C', l: 10 }, { n: 'GRAU', t: 'C', l: 20 }, { n: 'ACAO', t: 'C', l: 40 }, { n: 'CONSEQ', t: 'C', l: 40 },
+    { n: 'DESCRICAO', t: 'C', l: 254 }, { n: 'DT_IDEAL', t: 'C', l: 10 }, { n: 'DT_FECHAM', t: 'C', l: 10 }, { n: 'ATENDIM', t: 'C', l: 30 }, { n: 'LAT', t: 'N', l: 13, d: 7 }, { n: 'LON', t: 'N', l: 13, d: 7 },
+    { n: 'PRECIS_M', t: 'N', l: 8, d: 1 }, { n: 'CAPTURA', t: 'C', l: 16 }, { n: 'ANEXOS', t: 'N', l: 3 }, { n: 'MAPA', t: 'C', l: 80 }];
+  const linhas = os.map(o => { const pl = pegaMesmoApagado('plano', o.plano_id), tps = tpsDe(o), g = o.geo, na = v => temValor(v) ? v : '';
+    return [o.numero || '', o.data_ocorrencia || '', nomeProdutor(pl && pl.produtor_id), pl ? nomePlanoCurto(pl) : '', uniq(tps.map(tp => nomeItem(tp.cultura_id))), uniq(tps.map(tp => (pegaMesmoApagado('fazenda', fazTP(tp)) || {}).nome)),
+      uniq(tps.map(nomeCurtoTP)), o.natureza, o.alvo, o.situacao, na(o.grau), na(o.acao), na(o.consequencia), o.descricao, o.data_ideal || '', o.situacao === 'Fechada' ? o.data_fechamento || '' : '', o.situacao === 'Fechada' ? na(o.atendimento) : '',
+      g.lat, g.lon, g.prec != null ? g.prec : '', (g.em || '').replace('T', ' ').slice(0, 16), anexosVivos(o).length, linkMapa(g)]; });
+  const r = shapePontos(os.map(o => ({ x: o.geo.lon, y: o.geo.lat })), campos, linhas), enc = new TextEncoder(), base = `ocorrencias_${hojeISO()}`;
+  const zip = zipar([{ nome: base + '.shp', dados: r.shp }, { nome: base + '.shx', dados: r.shx }, { nome: base + '.dbf', dados: r.dbf }, { nome: base + '.prj', dados: enc.encode(PRJ_WGS84) }, { nome: base + '.cpg', dados: enc.encode('UTF-8') }]);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(zip); a.download = base + '.zip'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  toast(`Shape exportado: ${os.length} ocorrência(s) com localização${lista.length > os.length ? ` (${lista.length - os.length} da lista sem localização ficaram de fora)` : ''}.`);
+}
 
 // ---------- GitHub (API de conteúdo) ----------
 const GH = 'https://api.github.com';
@@ -3188,7 +3524,7 @@ async function gravarRemoto(registros, sha) {
 
 // ---------- junção em 3 vias ----------
 // campos que são só deste aparelho e nunca viajam
-const CONFIG_LOCAL = ['ultima_copia', 'guia_oculto'];
+const CONFIG_LOCAL = ['ultima_copia', 'guia_oculto', 'anexo_dias'];
 function registrosLocais() {
   const a = []; TABELAS.forEach(t => { for (const r of MEM[t].values()) a.push(limpo(r)); });
   const c = limpo(CONFIG); CONFIG_LOCAL.forEach(k => delete c[k]); a.push(c); return a;
@@ -3205,6 +3541,12 @@ function juntar(locais, remotos, base) {
       if (l && r) { let maisNovo = (l.alterado_em || '') >= (r.alterado_em || '') ? l : r; const outro = maisNovo === l ? r : l; c.tecnico = (maisNovo.tecnico && maisNovo.tecnico.nome) || !(outro.tecnico && outro.tecnico.nome) ? maisNovo.tecnico : outro.tecnico; c.indicadores = maisNovo.indicadores; c.alterado_em = maisNovo.alterado_em; }
       c.seq_ocorrencia = Math.max((l && l.seq_ocorrencia) || 0, (r && r.seq_ocorrencia) || 0);
       res.final.push(c); if (!l || !iguais(l, c)) res.descem.push(c); if (!r || !iguais(r, c)) res.sobem.push(c); continue;
+    }
+    if (l && r && l._t === 'ocorrencia' && !mesmosAnexos(l.anexos, r.anexos)) { // foto acrescentada num aparelho e outra edição no outro: ficam todas
+      const u = unirAnexos(l.anexos, r.anexos), lb = b !== undefined && l.alterado_em === b, rb = b !== undefined && r.alterado_em === b, novo = (l.alterado_em || '') >= (r.alterado_em || '') ? l : r;
+      const base_ = lb ? r : rb ? l : novo, n = Object.assign({}, base_, { anexos: u, alterado_em: agoraISO() });
+      if (!lb && !rb && b !== undefined && !iguais(Object.assign({}, l, { anexos: u }), Object.assign({}, r, { anexos: u }))) { res.conflitos.push({ id, l: Object.assign({}, l, { anexos: u }), r: Object.assign({}, r, { anexos: u }) }); continue; }
+      res.final.push(n); res.sobem.push(n); res.descem.push(n); continue;
     }
     if (l && r) {
       if (l.alterado_em === r.alterado_em || iguais(l, r)) { res.final.push((l.alterado_em || '') >= (r.alterado_em || '') ? l : r); continue; }
@@ -3267,8 +3609,10 @@ async function resolverConflitos(conflitos) {
 
 // ---------- o botão Sincronizar ----------
 let sincronizando = false;
-async function sincronizar(tentativa = 1) {
-  if (sincronizando) return; if (!syncConfigurado()) { toast('Configure a sincronização primeiro.', 1); return ir('config'); }
+async function sincronizar(tentativa = 1, auto = false) {
+  if (sincronizando) return; if (!syncConfigurado()) { if (auto) return; toast('Configure a sincronização primeiro.', 1); return ir('config'); }
+  if (auto && !SYNC.ultima) return; // a primeira sincronização de cada aparelho é sempre manual (mostra o resumo antes)
+  if (auto && (navigator.onLine === false || sujo || modalResolver)) return agendarSync(60000); // sem sinal, formulário aberto ou janela aberta: tenta depois
   if (navigator.onLine === false) return aviso('Sem sinal', 'Este aparelho está sem internet. Continue trabalhando normalmente: tudo fica guardado aqui e sobe quando você sincronizar com sinal.');
   if (sujo && !await confirma('Alterações não salvas', 'Há alterações nesta tela que ainda não foram salvas. Elas não entram na sincronização. Sincronizar assim mesmo?', 'Sincronizar')) return;
   sincronizando = true; marcarBotoesSync(true);
@@ -3278,15 +3622,16 @@ async function sincronizar(tentativa = 1) {
     const remotos = pacote ? pacote.dados : [], locais = registrosLocais();
     const copiaAntes = JSON.parse(JSON.stringify(locais.filter(r => r.id !== 'config').concat([limpo(CONFIG)])));
     const TEM_DADOS = ['produtor', 'fazenda', 'talhao', 'plano', 'ocorrencia', 'produto', 'maquina', 'funcionario', 'programa'];
-    if (!SYNC.ultima && pacote && !TEM_DADOS.some(t => todos(t).length)) return await receberTudo(pacote);
+    if (!SYNC.ultima && pacote && !TEM_DADOS.some(t => todos(t).length)) { if (auto) return; return await receberTudo(pacote); }
     const j = juntar(locais, remotos, SYNC.base || {});
+    if (j.conflitos.length && auto) { SYNC.pendente_conflito = true; return toast(`Sincronização automática: ${j.conflitos.length} registro(s) alterado(s) nos dois aparelhos. Toque em "Sincronizar" no topo para escolher.`, 1); }
     if (j.conflitos.length) {
       const esc_ = await resolverConflitos(j.conflitos); if (!esc_) return toast('Sincronização cancelada. Nada foi alterado.');
       j.conflitos.forEach(c => { const v = esc_[c.id] === 'r' ? c.r : c.l; const n = Object.assign({}, v, { alterado_em: agoraISO() }); j.final.push(n); j.sobem.push(n); j.descem.push(n); });
     }
     const renum = renumerar(j.final);
     renum.forEach(({ o }) => { j.sobem.push(o); j.descem.push(o); });
-    if (tentativa === 1) {
+    if (tentativa === 1 && !auto) {
       const linhas = [`Do outro aparelho chegam: ${contarPorTabela(j.descem)}.`, `Deste aparelho sobem: ${contarPorTabela(j.sobem)}.`];
       if (j.apagaLocal.length) linhas.push(`Saem deste aparelho (apagados de vez no outro): ${j.apagaLocal.length}.`);
       if (renum.length) linhas.push(`\nOcorrências renumeradas (o mesmo nº foi criado nos dois aparelhos):\n${renum.map(x => `• nº ${x.antes} → nº ${x.o.numero} (${(x.o.descricao || '').slice(0, 40)})`).join('\n')}`);
@@ -3299,7 +3644,7 @@ async function sincronizar(tentativa = 1) {
     // grava primeiro no GitHub; se outro aparelho gravou no meio, recomeça
     const final = j.final.filter(r => r.id !== 'config').concat(j.final.filter(r => r.id === 'config').map(c => { const x = Object.assign({}, c); CONFIG_LOCAL.forEach(k => delete x[k]); return x; }));
     const g = await gravarRemoto(final, sha);
-    if (g.conflito) { sincronizando = false; if (tentativa < 3) return sincronizar(tentativa + 1); throw new Error('Outro aparelho está gravando ao mesmo tempo. Tente de novo em alguns segundos.'); }
+    if (g.conflito) { sincronizando = false; if (tentativa < 3) return sincronizar(tentativa + 1, auto); throw new Error('Outro aparelho está gravando ao mesmo tempo. Tente de novo em alguns segundos.'); }
     // aplica neste aparelho
     const cfgFinal = j.final.find(r => r.id === 'config');
     const paraGravar = j.descem.filter(r => r.id !== 'config');
@@ -3309,11 +3654,22 @@ async function sincronizar(tentativa = 1) {
     await carregarTudo();
     SYNC.base = {}; final.forEach(r => { SYNC.base[r.id] = r.alterado_em; });
     SYNC.ultima = agoraISO(); await gravarSync();
-    toast(`Sincronizado: ${j.descem.filter(r => r.id !== 'config').length} chegaram, ${j.sobem.filter(r => r.id !== 'config').length} subiram.`);
+    let ax = { ok: 0, falha: 0 }; try { ax = await enviarAnexos(); await liberarEspacoAnexos(); } catch (e) { console.error(e); }
+    SYNC.pendente_conflito = false; await gravarSync();
+    const nDesc = j.descem.filter(r => r.id !== 'config').length, nSob = j.sobem.filter(r => r.id !== 'config').length;
+    if (auto) { if (nDesc || nSob || ax.ok) toast(`Sincronizado automaticamente: ${nDesc} chegaram, ${nSob} subiram.`);
+      if (nDesc && !sujo && !modalResolver) { if (ED && ED.id && MEM.ocorrencia.get(ED.id)) ED = JSON.parse(JSON.stringify(MEM.ocorrencia.get(ED.id))); rerender(); } else $$('button.selo[data-sync]').forEach(b => { b.outerHTML = seloSync(); }); return; }
+    toast(`Sincronizado: ${j.descem.filter(r => r.id !== 'config').length} chegaram, ${j.sobem.filter(r => r.id !== 'config').length} subiram.${ax.ok ? ` ${ax.ok} anexo(s) enviado(s).` : ''}${ax.falha ? ` ${ax.falha} anexo(s) não subiram e tentam de novo na próxima sincronização.` : ''}`);
     rerender();
-  } catch (e) { console.error(e); aviso('Não foi possível sincronizar', e.message + '\n\nNada foi alterado neste aparelho.'); }
+  } catch (e) { console.error(e); if (auto) agendarSync(5 * 60000); else aviso('Não foi possível sincronizar', e.message + '\n\nNada foi alterado neste aparelho.'); }
   finally { sincronizando = false; marcarBotoesSync(false); }
 }
+// sincronização automática: ao abrir, ~20 s depois de salvar, quando a internet volta, ao voltar para o app e a cada 10 min
+let timerSync = null;
+function agendarSync(ms = 20000) { if (typeof syncConfigurado !== 'function' || !syncConfigurado()) return; clearTimeout(timerSync); timerSync = setTimeout(() => sincronizar(1, true), ms); }
+window.addEventListener('online', () => agendarSync(3000));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SYNC && SYNC.ultima && Date.now() - Date.parse(SYNC.ultima) > 5 * 60000) agendarSync(2000); });
+setInterval(() => { if (document.visibilityState === 'visible') agendarSync(1000); }, 10 * 60000);
 // aparelho novo (sem dados próprios): recebe tudo do GitHub, sem misturar com as listas iniciais dele
 async function receberTudo(pacote) {
   const n = pacote.dados.filter(r => r._t !== 'config' && !r.apagado).length;
@@ -3337,18 +3693,34 @@ function seloSync() {
   if (!syncConfigurado()) return '';
   if (navigator.onLine === false) return `<button class="selo alerta" data-sync onclick="sincronizar()" title="Sem internet: tudo fica guardado neste aparelho">Sem sinal · sincronizar depois</button>`;
   if (!SYNC.ultima) return `<button class="selo alerta" data-sync onclick="sincronizar()">Sincronizar (nunca)</button>`;
+  if (SYNC.pendente_conflito) return `<button class="selo vermelho" data-sync onclick="sincronizar()" title="Há registros alterados nos dois aparelhos">Sincronizar · escolher versões</button>`;
   const h = (Date.now() - Date.parse(SYNC.ultima)) / 36e5, d = Math.floor(h / 24);
   const txt = h < 1 ? 'agora há pouco' : h < 24 ? `há ${Math.floor(h)} h` : d === 1 ? 'há 1 dia' : `há ${d} dias`;
   return `<button class="selo ${d >= 3 ? 'vermelho' : d >= 1 ? 'alerta' : 'ok'}" data-sync onclick="sincronizar()" title="Tocar para sincronizar">Sincronizado ${txt}</button>`;
 }
-window.addEventListener('online', () => rerender()); window.addEventListener('offline', () => rerender());
+// sinal que vai e volta no campo: só troca o selo do topo (redesenhar a tela apagava o que estava sendo digitado no formulário)
+const trocaSelo = () => $$('button.selo[data-sync]').forEach(b => { b.outerHTML = seloSync(); });
+window.addEventListener('online', trocaSelo); window.addEventListener('offline', trocaSelo);
 
 // ---------- quadro em Configurações ----------
+function cartaoAnexos() {
+  const d = diasAnexo(), op = [[15, '15 dias'], [30, '30 dias'], [60, '60 dias'], [0, 'Nunca (guardar tudo)']];
+  return `<section class="card" id="c-anx-card"><h2>Fotos e arquivos neste aparelho</h2><div id="c-anx-uso" class="nota">Calculando…</div>
+  <div class="grade g2">${campo('Liberar a foto grande depois de', `<select id="c-anx-dias">${op.map(([v, t]) => `<option value="${v}" ${v === d ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}</div>
+  <div class="linha"><button class="btn sec" id="c-anx-lib">Liberar espaço agora</button></div>
+  <div class="nota">Só vale para o que já está no GitHub. Fica a miniatura; a foto inteira volta ao tocar nela com internet. A galeria de fotos do celular nunca é mexida. Esta escolha é só deste aparelho.</div></section>`;
+}
+async function ligarCartaoAnexos() {
+  const el = $('#c-anx-uso'); if (!el) return;
+  try { const t = await anxTodos(), cheios = t.filter(r => r.dados), soMini = t.filter(r => !r.dados), pend = t.filter(r => r.dados && !r.enviado), mb = cheios.reduce((a, r) => a + r.dados.byteLength, 0) + t.reduce((a, r) => a + (r.mini ? r.mini.byteLength : 0), 0);
+    el.innerHTML = `<b>${cheios.length}</b> anexo(s) inteiros e <b>${soMini.length}</b> só em miniatura · ocupam <b>${fbytes(mb)}</b>${pend.length ? ` · <b>${pend.length}</b> ainda não enviado(s) ao GitHub` : ''}.`; } catch (e) { el.textContent = 'Não foi possível calcular.'; }
+  const sd = $('#c-anx-dias'); if (sd) sd.onchange = async () => { CONFIG.anexo_dias = +sd.value; await salvarConfig(); toast('Prazo salvo para este aparelho.'); const n = await liberarEspacoAnexos(); if (n) toast(`${n} anexo(s) liberado(s).`); ligarCartaoAnexos(); };
+  const lb = $('#c-anx-lib'); if (lb) lb.onclick = async () => { if (!await confirma('Liberar espaço', 'Tirar deste aparelho a versão inteira de TODAS as fotos e arquivos que já estão no GitHub? Ficam as miniaturas; a foto inteira volta ao tocar nela com internet.', 'Liberar')) return; const n = await liberarEspacoAnexos(true); toast(n ? `${n} anexo(s) liberado(s).` : 'Nada para liberar: o que está aqui ainda não foi enviado ao GitHub.'); ligarCartaoAnexos(); };
+}
 function cartaoSync() {
-  if (MODO_ARQUIVO) return `<section class="card" id="c-sync-card"><h2>Sincronização (celular + computador)</h2><div class="nota">Desligada nesta <b>versão em desenvolvimento</b> (arquivo aberto do computador), para os testes não chegarem ao GitHub nem ao iPhone. Quando a versão for aprovada, ela é publicada no endereço oficial e a sincronização volta a funcionar lá.</div></section>`;
   const s = SYNC || syncPadrao();
   return `<section class="card" id="c-sync-card"><h2>Sincronização (celular + computador)</h2>
-  <div class="nota">Cada aparelho trabalha sem internet. Com sinal, toque em <b>Sincronizar</b> para juntar os dados deste aparelho com os do GitHub (repositório privado). Preencha uma vez em cada aparelho.</div>
+  <div class="nota">Cada aparelho trabalha sem internet. Com sinal, a sincronização é <b>automática</b>: ao abrir, alguns segundos depois de cada alteração salva, quando a internet volta e a cada 10 minutos. O botão <b>Sincronizar agora</b> continua para quando quiser forçar. Preencha uma vez em cada aparelho.</div>
   <div class="grade g2">${campo('Nome deste aparelho *', inp('s-apar', s.aparelho, 'placeholder="ex.: iPhone ou Computador"'))}${campo('Usuário do GitHub *', inp('s-dono', s.dono, 'placeholder="seu usuário" autocapitalize="off" autocorrect="off" spellcheck="false"'))}
   ${campo('Repositório de dados (privado) *', inp('s-repo', s.repo, 'autocapitalize="off" autocorrect="off" spellcheck="false"'))}${campo('Chave de acesso (token) *', `<input id="s-token" type="password" autocomplete="off" value="${esc(s.token)}" placeholder="github_pat_…">`)}</div>
   <div class="linha"><button class="btn sec" id="s-salvar">Salvar e testar conexão</button>${syncConfigurado() ? '<button class="btn" id="s-sync" data-sync>Sincronizar agora</button>' : ''}${s.desfazer ? '<button class="btn perigo" id="s-desf">Desfazer última sincronização</button>' : ''}</div>
