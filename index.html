@@ -450,9 +450,13 @@ textarea.cresce{overflow:hidden;resize:vertical;min-height:72px}
 .anx-arq b{font-size:12px;color:var(--verde-esc)}.anx-arq span{font-size:10.5px;color:var(--apagado);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:92px}.anx.sem .anx-img{opacity:.4}
 .dia-cab{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 4px 6px;font-size:13px;font-weight:600;color:var(--verde-esc);border-bottom:1px solid var(--linha);margin-top:4px;text-transform:capitalize}
 .badge-dia{font-size:11px;font-weight:600;border-radius:999px;padding:2px 9px;text-transform:none}.badge-dia.campo{background:#1F6B3A;color:#fff}.badge-dia.escr{background:#ece8f6;color:#4b3a85}
+.resumo-dia{margin-left:auto;text-transform:none}
+.item-at{flex-basis:100%;display:block}
 .dia-est{font-size:12px;color:var(--apagado);padding:4px 6px}
 .ori-ic{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;font-size:10px;font-weight:700;margin-right:6px;vertical-align:1px}.ori-ic.c{background:#e3f0e6;color:#1F6B3A}.ori-ic.e{background:#ece8f6;color:#4b3a85}
 .vinc-lin{color:#4b3a85}
+.atencao{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:2px 0}.atencao .cl-av{color:#111;font-weight:800}.atencao.pq{font-size:12px;gap:2px 12px;margin-top:3px}
+.cl-it i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}.cl-r{color:var(--apagado)}
 .btn.pq{padding:7px 12px;font-size:13px;min-height:0}
 .mk-n{display:inline-block;margin-left:4px;padding:0 3px;font-size:9.5px;line-height:13px;min-width:13px;border-radius:7px;background:#fff;color:#1F6B3A;font-weight:700;vertical-align:1px;text-align:center;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
 .bl{border:0;border-radius:7px;padding:5px 9px;line-height:1.2;text-align:center;min-width:56px;font:inherit;cursor:pointer}.bl b{font-size:13px;display:block}.bl small{display:block;font-size:11px}
@@ -464,7 +468,7 @@ textarea.cresce{overflow:hidden;resize:vertical;min-height:72px}
 .realizar{display:block;width:100%;margin:2px 0 10px;text-align:left}.realizar small{font-weight:400;opacity:.85;margin-left:4px}
 .filtros-reco .rc-tal-c{flex:2 1 320px}
 .filtros-reco .rc-linha2{margin-top:12px}
-.filtros-reco .filtros-linha>.rc-visao{flex:0 0 auto}
+.filtros-reco .filtros-linha>.rc-visao{flex:0 0 170px}
 </style></head>
 <body><div id="app"><nav class="menu"></nav><main></main></div>
 <div id="modal-fundo"><div id="modal"></div></div><div id="toast"></div>
@@ -473,7 +477,7 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
-const DBNOME = 'ControleSafra', VERSAO_APP = '5.2';
+const DBNOME = 'ControleSafra', VERSAO_APP = '5.5';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -928,7 +932,7 @@ async function migrar() {
   }
   if (feitas.length !== (CONFIG.listas_semeadas || []).length) { CONFIG.listas_semeadas = feitas; await salvarConfig(); }
   await trocarLporLt();
-  { const m = { 'Muito favorável': 'Favorável', 'Severa': 'Grave' }, ma = { 'Muito urgente': 'Urgente', 'Não urgente': 'Pouco urgente' }, mud = []; // escalas simplificadas de consequência e ação
+  { const m = { 'Muito favorável': 'Desprezível', 'Favorável': 'Desprezível', 'Severa': 'Grave' }, ma = { 'Muito urgente': 'Urgente', 'Não urgente': 'Pouco urgente' }, mud = []; // escalas simplificadas de consequência e ação
     for (const o of MEM.ocorrencia.values()) if (m[o.consequencia] || ma[o.acao]) mud.push({ t: 'ocorrencia', obj: Object.assign(JSON.parse(JSON.stringify(o)), m[o.consequencia] ? { consequencia: m[o.consequencia] } : {}, ma[o.acao] ? { acao: ma[o.acao] } : {}) });
     if (mud.length) await salvarVarios(mud); }
   await migrarOrigemOc();
@@ -2160,8 +2164,8 @@ const ALVOS = ['Lavoura', 'Clima', 'Operacional', 'Produtor'];
 const ABRANG = ['Um talhão', 'Vários talhões', 'Fazenda inteira', 'Plano inteiro'];
 const NSA = 'Não se aplica', temValor = v => !!v && v !== NSA; // "Não se aplica" conta como vazio em textos e indicadores
 const GRAUS = [NSA, 'Baixo', 'Médio', 'Alto'];
-const ACOES = [NSA, 'Imediata', 'Urgente', 'Pouco urgente'];
-const CONSEQ = [NSA, 'Desprezível', 'Favorável', 'Desfavorável', 'Grave'];
+const ACOES = [NSA, 'Pouco urgente', 'Urgente', 'Imediata'];
+const CONSEQ = [NSA, 'Desprezível', 'Desfavorável', 'Grave'];
 const ATEND = ['Atendida', 'Parcialmente atendida', 'Não atendida'];
 const PONTUAL = ['No prazo', 'Em atraso', 'Adiantada', 'Não se aplica'];
 const IMPACTO = ['Não se aplica', 'Baixo', 'Médio', 'Alto'];
@@ -2271,7 +2275,7 @@ function diarioOcorrencias(lst, item) {
   return [...porDia.keys()].sort().map(d => {
     const os = porDia.get(d), ls = FOC.origem === 'Escritório' ? [] : leit(d), campo = os.filter(o => o.origem === 'Campo');
     const tals = new Set([...campo, ...ls].flatMap(o => o.talhoes || [])), visita = campo.length || ls.length;
-    const cab = `<div class="dia-cab"><span>${d ? DS[new Date(d + 'T12:00:00').getDay()] + ', ' + fdata(d).slice(0, 5) : 'sem data'}</span>${visita ? `<span class="badge-dia campo">Visita de campo${tals.size ? ` · ${tals.size} talhão(ões)` : ''}</span>` : ''}${os.some(o => o.origem !== 'Campo') ? '<span class="badge-dia escr">Escritório</span>' : ''}</div>`;
+    const cab = `<div class="dia-cab"><span>${d ? DS[new Date(d + 'T12:00:00').getDay()] + ', ' + fdata(d).slice(0, 5) : 'sem data'}</span>${visita ? `<span class="badge-dia campo">Visita de campo${tals.size ? ` · ${tals.size} talhão(ões)` : ''}</span>` : ''}${os.some(o => o.origem !== 'Campo') ? '<span class="badge-dia escr">Escritório</span>' : ''}${d ? `<button type="button" class="mini resumo-dia" data-resdia="${d}">Relatório do dia (PDF)</button>` : ''}</div>`;
     const est = ls.length ? `<div class="dia-est">Estágios lidos: ${ls.slice(0, 6).map(v => `${esc(nomeCurtoTP(pegaMesmoApagado('talhao_plano', v.talhoes[0]) || {}))} ${esc(estTxt(v))}`).join(' · ')}${ls.length > 6 ? ` · +${ls.length - 6}` : ''}</div>` : '';
     return cab + est + os.map(item).join('');
   }).join('');
@@ -2293,9 +2297,10 @@ TELAS.ocorrencias = (main, p) => {
   main.innerHTML = topo('Safra', 'Ocorrências', `${lst.some(o => o.geo) ? `<button class="btn sec" id="o-shape" title="Pontos das ocorrências da lista com localização, para abrir no QGIS">Exportar shape (${lst.filter(o => o.geo).length})</button>` : ''}<button class="btn" id="o-nova">+ Nova ocorrência</button>`) +
     `<div class="cols empilhado oc-cheia ${ED ? 'abrindo' : 'listando'}"><section class="lista"><div class="filtros">
     ${htmlFiltrosOc(FOC, 'fo')}</div>
-    <div class="itens"><div class="itens-cab">${lst.length} ocorrência(s)${FOC.situacao && !FOC.prazo ? ' ' + FOC.situacao.toLowerCase() + (lst.length === 1 ? '' : 's') : ''}${FOC.prazo ? ` <span class="chip-f">${esc(FOC.prazo.toLowerCase())} <button type="button" id="fo-tiraprazo" aria-label="Tirar o filtro de prazo">✕</button></span>` : ''} <button type="button" class="link" id="fo-limpa">limpar filtros</button></div>${diarioOcorrencias(lst, o => `<button class="item ${ED && o.id === ED.id ? 'on' : ''}" onclick="ROLA_OC=scrollY;TOPO_OC=true;ir('ocorrencias','${o.id}')"><span class="ori-ic ${o.origem === 'Campo' ? 'c' : 'e'}" title="Ocorrência de ${o.origem || 'Escritório'}">${o.origem === 'Campo' ? 'C' : 'E'}</span><b>Nº ${o.numero} · ${esc(o.natureza)}</b> ${badgeStatus(o.situacao)} ${atrasada(o) ? `<span class="badge b-verm">${diasAtraso(o)} d atraso</span>` : ''}<br><small>${fdata(o.data_ocorrencia)} · ${esc(talhoesOcTxt(o))}${anexosVivos(o).length ? ' · 📎 ' + anexosVivos(o).length : ''}</small><br><small>${esc(nomeProdutor(produtorOc(o)))} · ${esc(o.alvo)}${(o.produtos || []).length ? ` · ${o.produtos.length} produto(s)` : ''}</small>${(() => { const r = o.relacionada_id && pegaMesmoApagado('ocorrencia', o.relacionada_id); return r ? `<br><small class="vinc-lin">↳ Vinculado a Nº ${r.numero} (${(r.origem || 'Escritório').toLowerCase()}, ${fdata(r.data_ocorrencia).slice(0, 5)})</small>` : ''; })()}</button>`)}</div>
+    <div class="itens"><div class="itens-cab">${lst.length} ocorrência(s)${FOC.situacao && !FOC.prazo ? ' ' + FOC.situacao.toLowerCase() + (lst.length === 1 ? '' : 's') : ''}${FOC.prazo ? ` <span class="chip-f">${esc(FOC.prazo.toLowerCase())} <button type="button" id="fo-tiraprazo" aria-label="Tirar o filtro de prazo">✕</button></span>` : ''} <button type="button" class="link" id="fo-limpa">limpar filtros</button></div>${diarioOcorrencias(lst, o => `<button class="item ${ED && o.id === ED.id ? 'on' : ''}" onclick="ROLA_OC=scrollY;TOPO_OC=true;ir('ocorrencias','${o.id}')"><span class="ori-ic ${o.origem === 'Campo' ? 'c' : 'e'}" title="Ocorrência de ${o.origem || 'Escritório'}">${o.origem === 'Campo' ? 'C' : 'E'}</span><b>Nº ${o.numero} · ${esc(o.natureza)}</b> ${badgeStatus(o.situacao)} ${atrasada(o) ? `<span class="badge b-verm">${diasAtraso(o)} d atraso</span>` : ''}${atencaoOc(o, 1) ? `<span class="item-at">${atencaoOc(o, 1)}</span>` : ''}<br><small>${fdata(o.data_ocorrencia)} · ${esc(talhoesOcTxt(o))}${anexosVivos(o).length ? ' · 📎 ' + anexosVivos(o).length : ''}</small><br><small>${esc(nomeProdutor(produtorOc(o)))} · ${esc(o.alvo)}${(o.produtos || []).length ? ` · ${o.produtos.length} produto(s)` : ''}</small>${(() => { const r = o.relacionada_id && pegaMesmoApagado('ocorrencia', o.relacionada_id); return r ? `<br><small class="vinc-lin">↳ Vinculado a Nº ${r.numero} (${(r.origem || 'Escritório').toLowerCase()}, ${fdata(r.data_ocorrencia).slice(0, 5)})</small>` : ''; })()}</button>`)}</div>
     </section><div class="ficha">${ED ? fichaOcorrencia() : ''}</div></div>`;
   const osh = $('#o-shape'); if (osh) osh.onclick = () => exportarShapeOc(lst);
+  $$('[data-resdia]').forEach(b => b.onclick = e => { e.stopPropagation(); abrirRelatorioDia(b.dataset.resdia); });
   if (!ED && ROLA_OC != null) { const y = ROLA_OC; ROLA_OC = null; requestAnimationFrame(() => scrollTo(0, y)); } // volta ao mesmo ponto da lista
   if (ED && TOPO_OC) { TOPO_OC = false; requestAnimationFrame(() => scrollTo(0, 0)); } // abriu: começa do topo
   $('#o-nova').onclick = () => { ED = null; NOVA_OC = null; ir('ocorrencias', 'nova'); };
@@ -2361,6 +2366,18 @@ function ligarGeoOc(refaz) {
   const ds = $('#oc-geo-desc'); if (ds) ds.onclick = () => { lerFormOc(); delete o._geoNova; rerender(); };
   const rm = $('#oc-geo-rem'); if (rm) rm.onclick = async () => { if (!await confirma('Remover localização', 'Tirar as coordenadas desta ocorrência? Vale depois de salvar.', 'Remover', 1)) return; lerFormOc(); delete o.geo; sujo = true; rerender(); };
 }
+async function capturarAgoraOc(id) { // pelo resumo: pega o GPS, mostra e grava direto na ocorrência (sem entrar em Editar)
+  if (!navigator.geolocation) return toast('Este aparelho ou navegador não fornece localização.', 1);
+  const b = $('#oc-geo-agora'); if (b) { b.disabled = true; b.textContent = 'Capturando…'; }
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const g = { lat: pos.coords.latitude, lon: pos.coords.longitude, prec: pos.coords.accuracy, em: agoraISO() };
+    const r = await modal('Localização capturada', `<div class="msgbox">${esc(txtGeo(g))}</div><a href="${linkMapa(g)}" target="_blank" rel="noopener">ver no mapa</a>`, [{ txt: 'Gravar', val: true }, { txt: 'Descartar', val: false, cls: 'sec' }]);
+    if (!r) return rerender();
+    const o = JSON.parse(JSON.stringify(pega('ocorrencia', id))); o.geo = g; await salvar('ocorrencia', o);
+    if (ED && ED.id === id) ED.geo = g; toast('Localização gravada.'); rerender();
+  }, err => { if (b) { b.disabled = false; b.textContent = 'Capturar agora'; } toast(err.code === 1 ? 'Localização não permitida. Libere o acesso à localização para este site nos ajustes do navegador.' : 'Não foi possível obter a localização. Tente de novo em área aberta.', 1); },
+  { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
 function lerTalhoesOc() {
   const tps = ED.plano_id ? talhoesPlano(ED.plano_id) : [];
   const sc = $('#oc-cult'); if (sc) ED._cultura = sc.value;
@@ -2416,7 +2433,7 @@ function fichaOcorrencia() {
   ${htmlGeoOc(o)}
   <div class="campo larg"><label>Anexos <small class="muted">(fotos e arquivos, opcional)</small></label>${htmlAnexos(o, true)}</div>
   <div class="grade">${campo('Natureza *', `<select id="oc-nat">${optsFixas(NATUREZAS, o.natureza)}</select>`)}${campo('Alvo *', `<select id="oc-alvo">${optsFixas(ALVOS, o.alvo)}</select>`)}
-  ${campo('Grau', `<select id="oc-grau">${optsFixas(GRAUS, o.grau || NSA, null)}</select>`)}${campo('Ação', `<select id="oc-acao">${optsFixas(ACOES, o.acao || NSA, null)}</select>`)}${campo('Consequência', `<select id="oc-cons">${optsFixas(CONSEQ, o.consequencia || NSA, null)}</select>`)}</div>
+  ${campo('Grau', `<select id="oc-grau">${optsSemaforo('grau', GRAUS, o.grau || NSA)}</select>`)}${campo('Ação', `<select id="oc-acao">${optsSemaforo('acao', ACOES, o.acao || NSA)}</select>`)}${campo('Consequência', `<select id="oc-cons">${optsSemaforo('consequencia', CONSEQ, o.consequencia || NSA)}</select>`)}</div>
   ${campo('Descrição *', `<textarea id="oc-desc" class="cresce" rows="3">${esc(o.descricao)}</textarea>`, 'larg')}
   <div class="grade">${campo('Data da ocorrência *', `<input type="date" id="oc-data" value="${esc(o.data_ocorrencia)}">`)}
   <div class="campo" id="oc-ideal-c" style="${info ? 'display:none' : ''}"><label>Data de conclusão (opcional)</label><input type="date" id="oc-ideal" value="${esc(o.data_ideal)}"></div>
@@ -2465,7 +2482,7 @@ function resumoAberturaOc(o) {
   const rel = o.relacionada_id ? pegaMesmoApagado('ocorrencia', o.relacionada_id) : null;
   const extra = [temValor(o.grau) && 'Grau ' + o.grau, temValor(o.acao) && o.acao, temValor(o.consequencia) && o.consequencia].filter(Boolean).map(esc).join(' · ');
   return `<div class="bloco" id="oc-resumo-ab"><div class="tit"><span class="n">1</span>Abertura</div>
-  <dl class="oc-res">${it('Plano', pl ? esc(nomePlano(pl)) : '')}${it('Natureza e alvo', `${esc(o.natureza)} · ${esc(o.alvo)}`)}${it('Data da ocorrência', fdata(o.data_ocorrencia))}${it('Anexos', anexosVivos(o).length ? htmlAnexos(o, false) : '', 1)}${it('Localização', o.geo ? `${esc(txtGeo(o.geo))} <small class="muted">· capturado em ${new Date(o.geo.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small><br><a href="${linkMapa(o.geo)}" target="_blank" rel="noopener">ver no mapa</a> · <a href="${linkRota(o.geo)}" target="_blank" rel="noopener">como chegar</a>` : '')}${it('Estágio <small class="muted">(guia Estágios)</small>', estagioRefTexto(o))}${it('Data ideal de conclusão', o.data_ideal ? fdata(o.data_ideal) : '')}${it('Estágio', esc(estTxt(o)))}${it('Grau, ação e consequência', extra)}${it('Talhões', tal, 1)}${it('Descrição', `<span style="white-space:pre-wrap">${esc(o.descricao)}</span>`, 1)}${it('Produtos recomendados', prods, 1)}${it('Variáveis', vars, 1)}${it('Ocorrência relacionada', rel ? `Nº ${rel.numero} · ${esc(rel.natureza)}` : '', 1)}</dl></div>`;
+  <dl class="oc-res">${it('Descrição', `<span style="white-space:pre-wrap">${esc(o.descricao)}</span>`, 1)}${atencaoOc(o) ? `<div class="larg"><dd>${atencaoOc(o)}</dd></div>` : ''}${it('Plano', pl ? esc(nomePlano(pl)) : '')}${it('Natureza e alvo', `${esc(o.natureza)} · ${esc(o.alvo)}`)}${it('Data da ocorrência', fdata(o.data_ocorrencia))}${it('Talhões', tal, 1)}${it('Estágio <small class="muted">(guia Estágios)</small>', estagioRefTexto(o))}${it('Data ideal de conclusão', o.data_ideal ? fdata(o.data_ideal) : '')}${!o.geo && o.origem === 'Campo' && o.id ? it('Localização', `<span class="muted">não capturada</span> <button type="button" class="btn sec pq" id="oc-geo-agora">Capturar agora</button>`) : ''}${it('Localização', o.geo ? `${esc(txtGeo(o.geo))} <small class="muted">· capturado em ${new Date(o.geo.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small><br><a href="${linkMapa(o.geo)}" target="_blank" rel="noopener">ver no mapa</a> · <a href="${linkRota(o.geo)}" target="_blank" rel="noopener">como chegar</a>` : '')}${it('Anexos', anexosVivos(o).length ? htmlAnexos(o, false) : '', 1)}${it('Produtos recomendados', prods, 1)}${it('Variáveis', vars, 1)}${it('Ocorrência relacionada', rel ? `Nº ${rel.numero} · ${esc(rel.natureza)}` : '', 1)}</dl></div>`;
 }
 function lerFormOc() {
   const o = ED, g = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
@@ -2530,6 +2547,7 @@ function ligarOcorrencia() {
   $$('textarea.cresce').forEach(t => { cresce(t); t.addEventListener('input', () => cresce(t)); });
   ['oc-plano', 'oc-nat', 'oc-abr'].forEach(id => { const el = $('#' + id); if (el) el.onchange = () => { if (id === 'oc-plano') { lerFormOc(); const pp = pega('plano', o.plano_id); if (pp) o._produtor = pp.produtor_id; o.talhoes = []; o._fazenda = undefined; o._cultura = undefined; o.relacionada_id = ''; o.maquinas = []; o.funcionarios = []; rerender(); } else refaz(); }; });
   ligarGeoOc(refaz); ligarAnexos(o);
+  const gag = $('#oc-geo-agora'); if (gag) gag.onclick = () => capturarAgoraOc(o.id);
   const ori = $('#oc-origem'); if (ori) ori.onchange = () => { lerFormOc(); sujo = true; rerender(); };
   const etg = $('#oc-estref-tg'); if (etg) etg.onclick = () => { lerFormOc(); o._estAbre = !o._estAbre; rerender(); };
   const fz = $('#oc-faz'); if (fz) fz.onchange = refaz; const cu = $('#oc-cult'); if (cu) cu.onchange = refaz;
@@ -2628,6 +2646,116 @@ function mensagemOc(o, tipo) {
   }
   const a = assinatura(); if (a) { L.push(''); L.push(a); }
   return L.join('\n');
+}
+// resumo do dia: uma mensagem só com tudo do dia (estágios lidos + ocorrências), por produtor
+function mensagemDia(d, ocs, leituras) {
+  const DS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'], L = [];
+  const prodDe = o => (pegaMesmoApagado('plano', o.plano_id) || {}).produtor_id || '';
+  const prods = [...new Set([...ocs, ...leituras].map(prodDe))];
+  const visita = ocs.some(o => o.origem === 'Campo') || leituras.length;
+  prods.forEach((pid, i) => {
+    const os = ocs.filter(o => prodDe(o) === pid).sort((a, b) => (a.numero || 0) - (b.numero || 0)), ls = leituras.filter(v => prodDe(v) === pid);
+    const tps = [...os, ...ls].flatMap(o => o.talhoes || []).map(id => pegaMesmoApagado('talhao_plano', id)).filter(Boolean);
+    const fazs = [...new Set(tps.map(tp => (pegaMesmoApagado('fazenda', fazTP(tp)) || {}).nome).filter(Boolean))];
+    if (i) { L.push(''); L.push('— — —'); L.push(''); }
+    L.push(`*${visita ? 'Resumo da visita de campo' : 'Resumo do dia'} – ${fdata(d)} (${DS[new Date(d + 'T12:00:00').getDay()]})*`);
+    L.push(`Produtor: ${nomeProdutor(pid)}`); if (fazs.length) L.push(`Fazenda: ${fazs.join(', ')}`);
+    const nt = new Set(tps.map(tp => tp.id)).size; if (nt) L.push(`Talhões visitados: ${nt}`);
+    if (ls.length) { // um estágio por talhão (o mais avançado do dia, como o balão)
+      const ord = x => Math.max(ordemEstadio(x.estadio), x.estadio_r ? ordemEstadio(x.estadio_r) : -1) * 1000 + ordemEstadio(x.estadio), um = new Map();
+      ls.forEach(v => { const k = v.talhoes[0], a = um.get(k); if (!a || ord(v) > ord(a)) um.set(k, v); });
+      L.push(''); L.push('*Estágios*'); [...um.values()].map(v => ({ n: nomeCurtoTP(pegaMesmoApagado('talhao_plano', v.talhoes[0]) || {}), e: estTxt(v) })).sort((x, y) => x.n.localeCompare(y.n, 'pt-BR', { numeric: true })).forEach(x => L.push(`• ${x.n}: ${x.e}`)); }
+    if (os.length) { L.push(''); L.push(`*Ocorrências (${os.length})*`);
+      os.forEach(o => { L.push('');
+        L.push(`*Nº ${o.numero} · ${o.natureza} · ${(o.talhoes || []).map(id => nomeCurtoTP(pegaMesmoApagado('talhao_plano', id) || {})).join(', ')}*`);
+        if (o.descricao) L.push(o.descricao);
+        const ex = [temValor(o.grau) && `Grau ${o.grau}`, temValor(o.acao) && `Ação ${o.acao}`, temValor(o.consequencia) && `Consequência ${o.consequencia}`].filter(Boolean); if (ex.length) L.push(ex.join(' | '));
+        const prs = (o.produtos || []).map(x => ({ x, pr: pegaMesmoApagado('produto', x.produto_id) })).filter(y => y.pr);
+        if (prs.length) prs.forEach(({ x, pr }) => L.push(`• ${pr.nome} – ${fdose(o.situacao === 'Fechada' && x.dose_apl != null ? x.dose_apl : x.dose_rec) || '—'} ${x.unidade_dose || unidadeDose(pr)}`));
+        if (o.natureza !== 'Informativa' && o.data_ideal && o.situacao !== 'Fechada') L.push(`Até: ${fdata(o.data_ideal)}`);
+        if (o.geo) L.push(`Local: ${linkMapa(o.geo)}`);
+      });
+      const nf = os.reduce((a, o) => a + anexosVivos(o).filter(x => x.foto).length, 0); if (nf) { L.push(''); L.push(`Fotos: ${nf} (no Controle de Safra)`); } }
+  });
+  const a = assinatura(); if (a) { L.push(''); L.push(a); }
+  return L.join('\n');
+}
+
+// ---------- relatório da visita do dia (modelo 1: talhão por talhão), para imprimir ou salvar em PDF ----------
+// Horas = momento do registro no campo: captura do GPS; sem GPS, quando a ocorrência / o estágio foi salvo. O rodapé traz a hora em que o relatório foi gerado.
+const hhmmss = iso => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+const horaOc = o => (o.geo && o.geo.em) || o.criado_em || '';
+async function fotoDataURL(meta) { try { const r = await anxGet(meta.id); const dados = r && (r.dados || r.mini); if (!dados) return ''; const b = new Blob([dados], { type: r.dados ? (r.tipo || 'image/jpeg') : 'image/jpeg' });
+  return await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(''); f.readAsDataURL(b); }); } catch (e) { return ''; } }
+async function relatorioDiaHTML(d) {
+  const ocs = todos('ocorrencia', o => passaFiltroOc(o, FOC) && filtraPrazo(o) && o.data_ocorrencia === d), plsF = new Set(planosFiltro(FOC).map(p => p.id));
+  const leit = FOC.origem === 'Escritório' ? [] : todos('ocorrencia', v => ehLeituraEstagio(v) && v.data_ocorrencia === d && plsF.has(v.plano_id) && (!FOC.fazenda || (v.talhoes || []).some(id => fazTP(pegaMesmoApagado('talhao_plano', id) || {}) === FOC.fazenda)) && (!FOC.talhao || (v.talhoes || []).some(id => (pegaMesmoApagado('talhao_plano', id) || {}).talhao_id === FOC.talhao)));
+  const prodDe = o => (pegaMesmoApagado('plano', o.plano_id) || {}).produtor_id || '';
+  const ord = x => Math.max(ordemEstadio(x.estadio), x.estadio_r ? ordemEstadio(x.estadio_r) : -1) * 1000 + ordemEstadio(x.estadio);
+  const DS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  const e = esc, secs = [];
+  for (const pid of [...new Set([...ocs, ...leit].map(prodDe))]) {
+    const os = ocs.filter(o => prodDe(o) === pid), ls = leit.filter(v => prodDe(v) === pid);
+    const porTp = new Map(); const add = (tpId, k, x) => { if (!porTp.has(tpId)) porTp.set(tpId, { ls: [], os: [] }); porTp.get(tpId)[k].push(x); };
+    ls.forEach(v => add(v.talhoes[0], 'ls', v)); os.forEach(o => (o.talhoes || []).forEach(t => add(t, 'os', o)));
+    const horas = [...ls.map(v => v.criado_em), ...os.map(horaOc)].filter(Boolean).sort();
+    const tps = [...porTp.keys()].map(id => pegaMesmoApagado('talhao_plano', id)).filter(Boolean);
+    const fazs = [...new Set(tps.map(tp => pegaMesmoApagado('fazenda', fazTP(tp))).filter(Boolean))];
+    const pls = [...new Set([...os, ...ls].map(o => o.plano_id))].map(id => pegaMesmoApagado('plano', id)).filter(Boolean);
+    const culturas = [...new Set(tps.map(tp => nomeItem(tp.cultura_id)).filter(Boolean))];
+    const primeiro = id => { const g = porTp.get(id); return [...g.ls.map(v => v.criado_em), ...g.os.map(horaOc)].filter(Boolean).sort()[0] || '9'; };
+    const blocos = [];
+    for (const tpId of [...porTp.keys()].sort((a, b) => primeiro(a).localeCompare(primeiro(b)))) {
+      const tp = pegaMesmoApagado('talhao_plano', tpId); if (!tp) continue; const g = porTp.get(tpId), pl0 = plantioTP(tp);
+      const v = g.ls.sort((a, b) => ord(b) - ord(a))[0];
+      const regs = [];
+      for (const o of g.os.sort((a, b) => horaOc(a).localeCompare(horaOc(b)))) {
+        const ex = [temValor(o.grau) && `Grau ${o.grau}`, temValor(o.acao) && `Ação ${o.acao}`, temValor(o.consequencia) && `Consequência ${o.consequencia}`].filter(Boolean).join(' · ');
+        const prs = (o.produtos || []).map(x => ({ x, pr: pegaMesmoApagado('produto', x.produto_id) })).filter(y => y.pr);
+        const fotos = []; for (const a of anexosVivos(o).filter(a => a.foto)) { const u = await fotoDataURL(a); if (u) fotos.push(u); }
+        regs.push(`<div class="reg"><div>• <b>Nº ${o.numero} · ${e(o.natureza)}</b>${o.origem === 'Escritório' ? ' <span class="mut">(escritório)</span>' : ''} — ${e(o.descricao || '')}</div>${atencaoOc(o, 1)}
+          ${prs.length ? `<div class="prs">${prs.map(({ x, pr }) => `${e(pr.nome)} ${e(fdose(o.situacao === 'Fechada' && x.dose_apl != null ? x.dose_apl : x.dose_rec) || '—')} ${e(x.unidade_dose || unidadeDose(pr))}`).join(' · ')}${o.natureza !== 'Informativa' && o.data_ideal && o.situacao !== 'Fechada' ? ` · <b>até ${fdata(o.data_ideal)}</b>` : ''}</div>` : ''}
+          <div class="meta">${hhmmss(horaOc(o))} · ${o.geo ? `${e(txtGeo(o.geo))} · <a href="${linkMapa(o.geo)}">ver no mapa</a>` : 'sem localização capturada'}</div>
+          ${fotos.length ? `<div class="fotos">${fotos.map(u => `<img src="${u}" alt="">`).join('')}</div>` : ''}</div>`);
+      }
+      blocos.push(`<div class="tal"><div class="th"><span class="tn">${e(nomeCurtoTP(tp))}</span> <span class="mut">${farea(tp.area_plantada)} ha</span>${v ? ` <span class="e">${e(estTxt(v))}</span> <span class="mut">${pl0 ? `· ${difDias(pl0, d)} DAP ` : ''}· lido às ${hhmmss(v.criado_em)}</span>` : ''}</div>${regs.join('') || '<div class="mut reg">Sem ocorrência registrada; só leitura de estágio.</div>'}</div>`);
+    }
+    const nf = os.reduce((a, o) => a + anexosVivos(o).filter(x => x.foto).length, 0), ng = os.filter(o => o.geo).length;
+    secs.push(`<section class="folha"><div class="cab"><div><h1>Relatório de visita técnica</h1><div class="sub">${e(nomeProdutor(pid))}${fazs.length ? ' · ' + e(fazs.map(f => f.nome + (f.municipio ? ` · ${f.municipio}/${f.uf || ''}` : '')).join(' | ')) : ''}<br>${e(culturas.join(', '))}${pls.length ? ' · ' + e(pls.map(nomePlanoCurto).join(', ')) : ''}</div></div><div class="tec">${e(assinatura() || '')}</div></div>
+      <div class="dia"><div>Data<b>${DS[new Date(d + 'T12:00:00').getDay()]}, ${fdata(d)}</b></div><div>Início<b>${hhmmss(horas[0]) || '—'}</b></div><div>Fim<b>${hhmmss(horas[horas.length - 1]) || '—'}</b></div><div>Talhões / registros<b>${tps.length} / ${os.length + ls.length}</b></div></div>
+      ${blocos.join('')}
+      <div class="rod"><span>Coordenadas em graus decimais (WGS 84) · ${ng} ponto(s) de GPS · ${nf} foto(s)</span><span>Gerado em ${fdata(hojeISO())} ${hhmmss(agoraISO())} · Controle de Safra</span></div></section>`);
+  }
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relatório de visita ${fdata(d)}</title><style>
+  @page{size:A4;margin:14mm 12mm}body{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#1d2a22;font-size:11.5pt;line-height:1.42;margin:0;background:#eceee9}
+  .barra{position:sticky;top:0;background:#1F6B3A;color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;z-index:2}.barra button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:8px 14px;background:#fff;color:#1F6B3A;cursor:pointer}.barra span{font-size:12.5px;opacity:.9}
+  .folha{background:#fff;max-width:186mm;margin:14px auto;padding:14mm 12mm;box-shadow:0 1px 4px rgba(0,0,0,.12)}.folha+.folha{page-break-before:always}
+  .cab{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid #1F6B3A;padding-bottom:8px;margin-bottom:8px}h1{margin:0;font-size:16pt;color:#1F6B3A}.sub{color:#5b6b61;font-size:10pt;margin-top:3px}.tec{text-align:right;font-size:9.5pt;color:#5b6b61;max-width:45%}
+  .dia{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 12px}.dia div{background:#f3f6f3;border-radius:5px;padding:5px 8px;font-size:8.5pt;color:#5b6b61}.dia b{display:block;color:#1d2a22;font-size:10.5pt;text-transform:capitalize}
+  .tal{border-left:3px solid #1F6B3A;padding:4px 0 6px 10px;margin:10px 0;page-break-inside:avoid}.th .tn{font-size:12pt;font-weight:400;color:#1F6B3A}.e{display:inline-block;font-size:9pt;background:#1F6B3A;color:#fff;border-radius:999px;padding:0 8px;margin-left:4px}
+  .reg{margin-top:6px;padding-top:5px;border-top:0.5pt dashed #dfe5e0}.prs{font-size:9.5pt;color:#334;margin-top:2px}.meta{font-size:9pt;color:#46604f;font-family:ui-monospace,Menlo,Consolas,monospace;margin-top:2px}.meta a{color:#1F5FA8}
+  .mut{color:#5b6b61}.atencao{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:9.5pt;margin:2px 0}.cl-av{color:#111;font-weight:800}.cl-it i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}.cl-r{color:#5b6b61}.fotos{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}.fotos img{width:46mm;height:34mm;object-fit:cover;border-radius:4px}
+  .rod{margin-top:12px;border-top:0.5pt solid #cfd8d2;padding-top:5px;font-size:8.5pt;color:#5b6b61;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  @media print{body{background:#fff}.barra{display:none}.folha{box-shadow:none;margin:0;padding:0;max-width:none}}
+  @media (max-width:700px){.folha{padding:14px;margin:8px}.dia{grid-template-columns:1fr 1fr}}
+  </style></head><body><div class="barra"><button onclick="print()">Imprimir / Salvar PDF</button><span>No iPhone: botão Compartilhar → Imprimir → (abrir com os dedos) → Compartilhar o PDF no WhatsApp.</span></div>${secs.join('') || '<section class="folha">Nada registrado neste dia com os filtros atuais.</section>'}</body></html>`;
+}
+async function abrirRelatorioDia(d) {
+  const w = window.open('', '_blank'); // abre já no toque (o navegador não bloqueia); o conteúdo entra em seguida
+  if (w) w.document.write('<p style="font-family:sans-serif;padding:20px">Montando o relatório…</p>');
+  const html = await relatorioDiaHTML(d);
+  if (w) { w.document.open(); w.document.write(html); w.document.close(); return; }
+  const u = URL.createObjectURL(new Blob([html], { type: 'text/html' })); location.href = u; // sem janela nova: abre aqui mesmo
+}
+
+async function mostrarResumoDia(d) {
+  const ocs = todos('ocorrencia', o => passaFiltroOc(o, FOC) && filtraPrazo(o) && o.data_ocorrencia === d), plsF = new Set(planosFiltro(FOC).map(p => p.id));
+  const ls = FOC.origem === 'Escritório' ? [] : todos('ocorrencia', v => ehLeituraEstagio(v) && v.data_ocorrencia === d && plsF.has(v.plano_id) && (!FOC.fazenda || (v.talhoes || []).some(id => fazTP(pegaMesmoApagado('talhao_plano', id) || {}) === FOC.fazenda)));
+  const txt = mensagemDia(d, ocs, ls);
+  const r = await modal('Resumo do dia', `<div class="msgbox">${esc(txt)}</div>${assinatura() ? '' : '<div class="erro">Preencha os dados do técnico em Configurações para sair a assinatura.</div>'}<div class="nota">Vai tudo o que a lista mostra neste dia, com os filtros atuais (filtre o produtor para mandar só o dele).</div>`,
+    [{ txt: 'Copiar mensagem', val: 'copiar' }, ...(navigator.share ? [{ txt: 'Compartilhar', val: 'share', cls: 'sec' }] : []), { txt: 'Fechar', val: false, cls: 'sec' }]);
+  if (r === 'share') { try { await navigator.share({ text: txt }); } catch (e) { } return; }
+  if (r) { const ok = await copiarTexto(txt); toast(ok ? 'Resumo copiado. Cole no WhatsApp do produtor.' : 'Não foi possível copiar.', !ok); }
 }
 async function mostrarMensagem(o, tipo) {
   const txt = mensagemOc(o, tipo);
@@ -2759,7 +2887,7 @@ TELAS.recomendacoes = main => {
 </div>
     <div class="filtros-linha rc-linha2">${campo('Fazenda', `<select id="rc-faz">${opts(fazs.map(id => ({ v: id, t: (pegaMesmoApagado('fazenda', id) || {}).nome || '' })).sort((a, b) => a.t.localeCompare(b.t, 'pt-BR')), FRC.fazenda, fazs.length > 1 ? 'Todas' : null)}</select>`)}
     <div class="campo rc-tal-c"><label>Talhão</label><select id="rc-tal">${optsTalhoesAgrup(tpsCult.map(x => itemTP(x)), FRC.talhao, FRC.modo === 'Realizado' ? 'Todos' : null)}</select></div>
-    <div class="campo rc-visao"><label>Visão</label>${seg('modo', ['Planejado', 'Realizado'])}</div></div>
+    <div class="campo rc-visao"><label>Visão</label><select id="rc-modo">${optsFixas(['Planejado', 'Realizado'], FRC.modo, null)}</select></div></div>
     ${pl && FRC.cultura ? `<div class="nota">${esc(nomeItem(FRC.cultura))} · ${tpsCult.length} talhão(ões) · ${farea(area)} ha. ${FRC.modo === 'Planejado' ? 'Em cima: as recomendações planejadas (ainda não aplicadas) deste talhão, com os produtos; toque num produto para mudar a dose e use "Passar para realizado" quando a recomendação inteira for aplicada. Embaixo: o programa-modelo do talhão (opcional).' : 'Só as recomendações já aplicadas, pela data real da aplicação. As planejadas ficam na visão Planejado.'}</div>` : ''}
   </section>${corpo}${legendaClasses()}`;
   ligarProdutorPlano(FRC, 'rc', () => { FRC.cultura = ''; FRC.fazenda = ''; FRC.talhao = ''; });
@@ -2767,6 +2895,7 @@ TELAS.recomendacoes = main => {
   const tl = $('#rc-tal'); if (tl) tl.onchange = e => { FRC.talhao = e.target.value; rerender(); };
   const fz = $('#rc-faz'); if (fz) fz.onchange = e => { FRC.fazenda = e.target.value; FRC.talhao = ''; rerender(); };
   $$('[data-seg]').forEach(b => b.onclick = () => { FRC[b.dataset.seg] = b.dataset.v; rerender(); });
+  const rm = $('#rc-modo'); if (rm) rm.onchange = () => { FRC.modo = rm.value; rerender(); };
   if (pl && FRC.cultura) FRC.modo === 'Planejado' ? ligarPlanejado(pl, tpsCult) : $$('[data-iroc]').forEach(b => b.onclick = () => ir('ocorrencias', b.dataset.iroc));
   $$('[data-etp]').forEach(b => b.onclick = e => { e.stopPropagation(); editarLeitura(b.dataset.eoc || b.dataset.iroc, b.dataset.etp); });
   $$('[data-rcp]').forEach(b => b.onclick = () => { const [id, i] = b.dataset.rcp.split('|'); editarProdutoReco(id, +i); });
@@ -2905,7 +3034,7 @@ function tabelaDapDea(tps) {
     const pl0 = plantioTP(tp); let ant = '', n = 0;
     todos('ocorrencia', o => o.natureza === 'Recomendação' && o.situacao === 'Fechada' && (o.talhoes || []).includes(tp.id)).map(o => ({ o, d: dataAplicacao(o) })).sort((a, b) => a.d.localeCompare(b.d) || a.o.numero - b.o.numero).forEach(({ o, d }) => {
       const dp = pl0 ? difDias(pl0, d) : null, dea = ant ? difDias(ant, d) : null; ant = d; n++;
-      linhas.push(`<tr><td>${esc(nomeTalhao(tp.talhao_id))}</td><td class="num">${n}ª</td><td>${fdata(d)}</td><td class="num">${dp == null ? '—' : dp}</td><td class="num">${dea == null ? '—' : dea}</td><td class="num">${Math.max(difDias(d, hojeISO()), 0)}</td><td>${estagioRefDe(o, tp.id) ? esc(estTxt(estagioRefDe(o, tp.id))) : (() => { const v = estagioNaData(tp, d); return v ? `${esc(estTxt(v))} <small class="muted">(vistoria ${fdata(v.data_ocorrencia).slice(0, 5)})</small>` : '—'; })()}</td>
+      linhas.push(`<tr><td>${esc(nomeTalhao(tp.talhao_id))}</td><td class="num">${n}ª</td><td>${fdata(d)}</td><td class="num">${dp == null ? '—' : dp}</td><td class="num">${dea == null ? '—' : dea}</td><td class="num">${Math.max(difDias(d, hojeISO()), 0)}</td><td>${estagioRefRotulo(o, tp.id) ? esc(estagioRefRotulo(o, tp.id)) : (() => { const v = estagioNaData(tp, d); return v ? `${esc(estTxt(v))} <small class="muted">(vistoria ${fdata(v.data_ocorrencia).slice(0, 5)})</small>` : '—'; })()}</td>
       <td><button type="button" class="link" data-iroc="${o.id}">Nº ${o.numero}</button> <small class="muted">${esc((o.produtos || []).map(x => (pegaMesmoApagado('produto', x.produto_id) || {}).nome).filter(Boolean).join(', '))}</small></td></tr>`);
     });
   });
@@ -3133,12 +3262,28 @@ function ordemEstadio(e) { const m = String(e || '').match(/^(VE|VC|V(\d+)|R(\d)
 // Observações e orientações só "carimbam" o estágio que já estava valendo e não contam como leitura.
 const ehLeituraEstagio = o => /^(VE|VC|V\d|R\d)/.test(o.estadio || '') && ehVistoria(o); // só a guia Estágios gera estágio
 // estágio escolhido na ocorrência/recomendação: só a referência à vistoria da guia Estágios (o texto vem sempre de lá)
+// Grau, Ação e Consequência: "Atenção:" em preto + cada item com a cor do seu nível (semáforo). "Não se aplica" não aparece.
+// semáforo: verde · amarelo · vermelho (3 níveis em cada campo)
+const SEM = { v: '#1F7A3E', a: '#b88a00', r: '#b42318' };
+const COR_CLASSIF = { grau: { 'Baixo': SEM.v, 'Médio': SEM.a, 'Alto': SEM.r }, acao: { 'Pouco urgente': SEM.v, 'Urgente': SEM.a, 'Imediata': SEM.r },
+  consequencia: { 'Desprezível': SEM.v, 'Desfavorável': SEM.a, 'Grave': SEM.r } };
+const BOLA = { [SEM.v]: '🟢', [SEM.a]: '🟡', [SEM.r]: '🔴' };
+function optsSemaforo(campo, lista, sel) { return lista.map(v => { const c = COR_CLASSIF[campo][v]; return `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${c ? BOLA[c] + ' ' : ''}${esc(v)}</option>`; }).join(''); }
+function atencaoOc(o, compacto) {
+  const itens = [['grau', 'Grau'], ['acao', 'Ação'], ['consequencia', 'Consequência']].filter(([k]) => temValor(o[k])).map(([k, r]) => { const c = COR_CLASSIF[k][o[k]] || '#5b6b61';
+    return `<span class="cl-it"><i style="background:${c}"></i><span class="cl-r">${r}</span> <b style="color:${c}">${esc(o[k])}</b></span>`; });
+  return itens.length ? `<div class="atencao${compacto ? ' pq' : ''}"><b class="cl-av">Atenção:</b>${itens.join('')}</div>` : '';
+}
 function estagioRefDe(o, tpId) { const id = (o.estagio_ref || {})[tpId]; const v = id && MEM.ocorrencia.get(id); return v && !v.apagado && ehLeituraEstagio(v) ? v : null; }
-function estagiosRefLista(o) { return (o.talhoes || []).map(tpId => ({ tp: pegaMesmoApagado('talhao_plano', tpId), v: estagioRefDe(o, tpId) })).filter(x => x.tp && x.v); }
-function estagioRefCurto(o) { return [...new Set(estagiosRefLista(o).map(x => estTxt(x.v)))].join(', '); }
+// opções fixas, além dos estágios cadastrados na guia Estágios
+const EST_FIXOS = { 'pre-plantio': 'Pré-plantio', 'plantio': 'Plantio' };
+const optsEstFixos = sel => Object.entries(EST_FIXOS).map(([k, t]) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${t}</option>`).join('');
+function estagioRefRotulo(o, tpId) { const id = (o.estagio_ref || {})[tpId]; if (EST_FIXOS[id]) return EST_FIXOS[id]; const v = estagioRefDe(o, tpId); return v ? estTxt(v) : ''; }
+function estagiosRefLista(o) { return (o.talhoes || []).map(tpId => ({ tp: pegaMesmoApagado('talhao_plano', tpId), v: estagioRefDe(o, tpId), txt: estagioRefRotulo(o, tpId) })).filter(x => x.tp && x.txt); }
+function estagioRefCurto(o) { return [...new Set(estagiosRefLista(o).map(x => x.txt))].join(', '); }
 function estagioRefTexto(o, html = true) {
   const l = estagiosRefLista(o); if (!l.length) return '';
-  const um = x => html ? `${esc(estTxt(x.v))} <small class="muted">· ${fdata(x.v.data_ocorrencia).slice(0, 5)}</small>` : `${estTxt(x.v)} (${fdata(x.v.data_ocorrencia).slice(0, 5)})`;
+  const um = x => !x.v ? (html ? esc(x.txt) : x.txt) : html ? `${esc(x.txt)} <small class="muted">· ${fdata(x.v.data_ocorrencia).slice(0, 5)}</small>` : `${x.txt} (${fdata(x.v.data_ocorrencia).slice(0, 5)})`;
   return (o.talhoes || []).length === 1 ? um(l[0]) : l.map(x => `${html ? esc(nomeCurtoTP(x.tp)) : nomeCurtoTP(x.tp)}: ${um(x)}`).join(html ? '<br>' : '; ');
 }
 function leiturasDoTalhao(tpId) {
@@ -3151,7 +3296,7 @@ async function escolherEstagioReco(ids) {
   const linhas = ocs.flatMap(o => (o.talhoes || []).map(tpId => ({ o, tp: pega('talhao_plano', tpId) })).filter(x => x.tp));
   const corpo = `<div class="nota" style="margin-top:0">Já vem marcado o estágio mais recente cadastrado até a data da recomendação. Troque se precisar (lista do mais recente para o mais antigo).</div><div class="grade g2">${linhas.map(({ o, tp }) => { const pl0 = plantioTP(tp), atual = (o.estagio_ref || {})[tp.id];
     return `<div class="campo"><label style="font-weight:400">${esc(rotTalhao(pegaMesmoApagado('talhao', tp.talhao_id), tp.area_plantada))}${ocs.length > 1 ? ` <small class="muted">· Nº ${o.numero}</small>` : ''}</label>
-    <select data-rcsel="${o.id}|${tp.id}"><option value="">— sem estágio —</option>${leiturasDoTalhao(tp.id).map(v => `<option value="${v.id}" ${estagioEscolhido(o, tp.id) === v.id ? 'selected' : ''}>${esc(estTxt(v))} · ${fdata(v.data_ocorrencia).slice(0, 5)}${pl0 ? ` · ${difDias(pl0, v.data_ocorrencia)} DAP` : ''}</option>`).join('')}</select></div>`; }).join('')}</div>`;
+    <select data-rcsel="${o.id}|${tp.id}"><option value="">— sem estágio —</option>${optsEstFixos(estagioEscolhido(o, tp.id))}${leiturasDoTalhao(tp.id).map(v => `<option value="${v.id}" ${estagioEscolhido(o, tp.id) === v.id ? 'selected' : ''}>${esc(estTxt(v))} · ${fdata(v.data_ocorrencia).slice(0, 5)}${pl0 ? ` · ${difDias(pl0, v.data_ocorrencia)} DAP` : ''}</option>`).join('')}</select></div>`; }).join('')}</div>`;
   const res = await modal('Estágio da recomendação', corpo, [{ txt: 'Salvar', val: true }, { txt: 'Cancelar', val: false, cls: 'sec' }], { coletar: m => $$('[data-rcsel]', m).map(s => ({ k: s.dataset.rcsel, v: s.value })) });
   if (!res) return;
   const mud = [];
@@ -3161,7 +3306,8 @@ async function escolherEstagioReco(ids) {
     const c = JSON.parse(JSON.stringify(o)); if (Object.keys(ref).length) c.estagio_ref = ref; else delete c.estagio_ref; mud.push({ t: 'ocorrencia', obj: c }); }
   if (mud.length) await salvarVarios(mud); toast(mud.length ? 'Estágio salvo.' : 'Nada foi alterado.'); rerender();
 }
-function estagioPadraoId(o, tpId) { const tp = pega('talhao_plano', tpId); const v = tp ? estagioNaData(tp, o.data_ocorrencia || hojeISO()) : null; return v ? v.id : ''; }
+function estagioPadraoId(o, tpId) { const tp = pega('talhao_plano', tpId); if (!tp) return ''; const d = o.data_ocorrencia || hojeISO(), pl0 = plantioTP(tp);
+  if (pl0 && d < pl0) return 'pre-plantio'; const v = estagioNaData(tp, d); if (v) return v.id; return pl0 && d === pl0 ? 'plantio' : ''; }
 const estagioEscolhido = (o, tpId) => { const r = o.estagio_ref || {}; return Object.prototype.hasOwnProperty.call(r, tpId) ? r[tpId] : estagioPadraoId(o, tpId); };
 const origemPadrao = () => (window.matchMedia && matchMedia('(pointer:coarse)').matches) ? 'Campo' : 'Escritório'; // celular: campo; micro: escritório
 function htmlEstagioOc(o) {
@@ -3169,7 +3315,7 @@ function htmlEstagioOc(o) {
   const muitos = tps.length > 3, abre = !muitos || o._estAbre, nEsc = tps.filter(tp => estagioEscolhido(o, tp.id)).length;
   const sel = tp => { const pl0 = plantioTP(tp), ls = leiturasDoTalhao(tp.id);
     return `<div class="campo"><label style="font-weight:400">${esc(rotTalhao(pegaMesmoApagado('talhao', tp.talhao_id), tp.area_plantada))}</label><select data-estref="${tp.id}">
-      <option value="">— não informar —</option>${ls.map(v => `<option value="${v.id}" ${estagioEscolhido(o, tp.id) === v.id ? 'selected' : ''}>${esc(estTxt(v))} · ${fdata(v.data_ocorrencia).slice(0, 5)}${pl0 ? ` · ${difDias(pl0, v.data_ocorrencia)} DAP` : ''}</option>`).join('')}</select>
+      <option value="">— não informar —</option>${optsEstFixos(estagioEscolhido(o, tp.id))}${ls.map(v => `<option value="${v.id}" ${estagioEscolhido(o, tp.id) === v.id ? 'selected' : ''}>${esc(estTxt(v))} · ${fdata(v.data_ocorrencia).slice(0, 5)}${pl0 ? ` · ${difDias(pl0, v.data_ocorrencia)} DAP` : ''}</option>`).join('')}</select>
       ${ls.length ? '' : '<small class="muted">nenhum estágio cadastrado na guia Estágios</small>'}</div>`; };
   return `<div class="campo larg"><label>Estágio <small class="muted">(da guia Estágios, opcional)</small></label>
     ${muitos ? `<button type="button" class="mini" id="oc-estref-tg">${abre ? 'Esconder estágios' : `Estágios dos ${tps.length} talhões`}${!abre && nEsc ? ` · ${nEsc} escolhido(s)` : ''}</button>` : ''}
