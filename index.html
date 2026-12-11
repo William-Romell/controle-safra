@@ -244,6 +244,8 @@ table.t select.sel-prod{min-width:240px}
 .cols.empilhado .lista .filtros>.chk{flex:0 0 auto;height:42px}
 .cols.empilhado .filtros .grade{gap:14px}
 .cols.empilhado .itens{max-height:228px;overflow-y:auto}
+.cols.oc-cheia .itens{max-height:none;overflow:visible}.cols.oc-cheia.abrindo .lista{display:none}.cols.oc-cheia.listando .ficha{display:none}
+main .voltar-lista:not(.so-celular){margin:0 0 12px}
 .cols.empilhado .itens-cab{padding:8px 16px;font-size:12.5px;font-weight:600;color:var(--apagado);background:var(--sup2);border-top:1px solid var(--linha2)}
 .cols.empilhado .item{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:10px 16px}
 .cols.empilhado .item br{display:none}
@@ -471,7 +473,7 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
-const DBNOME = 'ControleSafra', VERSAO_APP = '5.0';
+const DBNOME = 'ControleSafra', VERSAO_APP = '5.1';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -831,7 +833,7 @@ function ajustesCelular(main, r, p) {
   });
   const cols = $('.cols.empilhado', main); if (!cols) { main.dataset.aberto = ''; return; }
   main.dataset.aberto = p.length ? '1' : '';
-  if (p.length) { const v = document.createElement('button'); v.className = 'btn sec so-celular voltar-lista'; v.textContent = '← Voltar à lista'; v.onclick = () => ir(r); cols.parentNode.insertBefore(v, cols); }
+  if (p.length) { const v = document.createElement('button'); v.className = 'btn sec voltar-lista' + (cols.classList.contains('oc-cheia') ? '' : ' so-celular'); v.textContent = '← Voltar à lista'; v.onclick = () => ir(r); cols.parentNode.insertBefore(v, cols); }
   const f = $('.lista .filtros', cols);
   if (f) { const b = document.createElement('button'); b.type = 'button'; b.className = 'mini so-celular alterna-filtros'; b.textContent = filtrosAbertos ? 'Esconder filtros' : 'Filtros e busca'; f.classList.toggle('aberto', filtrosAbertos);
     b.onclick = () => { filtrosAbertos = !filtrosAbertos; f.classList.toggle('aberto', filtrosAbertos); b.textContent = filtrosAbertos ? 'Esconder filtros' : 'Filtros e busca'; }; f.parentNode.insertBefore(b, f); }
@@ -2274,6 +2276,7 @@ function diarioOcorrencias(lst, item) {
     return cab + est + os.map(item).join('');
   }).join('');
 }
+let ROLA_OC = null, TOPO_OC = false;
 TELAS.ocorrencias = (main, p) => {
   const sel = p[0];
   if (sel === 'nova') {
@@ -2288,11 +2291,13 @@ TELAS.ocorrencias = (main, p) => {
   const lst = todos('ocorrencia', o => passaFiltroOc(o, FOC) && filtraPrazo(o))
     .sort((a, b) => (a.numero || 0) - (b.numero || 0)); // número crescente
   main.innerHTML = topo('Safra', 'Ocorrências', `${lst.some(o => o.geo) ? `<button class="btn sec" id="o-shape" title="Pontos das ocorrências da lista com localização, para abrir no QGIS">Exportar shape (${lst.filter(o => o.geo).length})</button>` : ''}<button class="btn" id="o-nova">+ Nova ocorrência</button>`) +
-    `<div class="cols empilhado"><section class="lista"><div class="filtros">
+    `<div class="cols empilhado oc-cheia ${ED ? 'abrindo' : 'listando'}"><section class="lista"><div class="filtros">
     ${htmlFiltrosOc(FOC, 'fo')}</div>
-    <div class="itens"><div class="itens-cab">${lst.length} ocorrência(s)${FOC.situacao && !FOC.prazo ? ' ' + FOC.situacao.toLowerCase() + (lst.length === 1 ? '' : 's') : ''}${FOC.prazo ? ` <span class="chip-f">${esc(FOC.prazo.toLowerCase())} <button type="button" id="fo-tiraprazo" aria-label="Tirar o filtro de prazo">✕</button></span>` : ''} <button type="button" class="link" id="fo-limpa">limpar filtros</button></div>${diarioOcorrencias(lst, o => `<button class="item ${ED && o.id === ED.id ? 'on' : ''}" onclick="ir('ocorrencias','${o.id}')"><span class="ori-ic ${o.origem === 'Campo' ? 'c' : 'e'}" title="Ocorrência de ${o.origem || 'Escritório'}">${o.origem === 'Campo' ? 'C' : 'E'}</span><b>Nº ${o.numero} · ${esc(o.natureza)}</b> ${badgeStatus(o.situacao)} ${atrasada(o) ? `<span class="badge b-verm">${diasAtraso(o)} d atraso</span>` : ''}<br><small>${fdata(o.data_ocorrencia)} · ${esc(talhoesOcTxt(o))}${anexosVivos(o).length ? ' · 📎 ' + anexosVivos(o).length : ''}</small><br><small>${esc(nomeProdutor(produtorOc(o)))} · ${esc(o.alvo)}${(o.produtos || []).length ? ` · ${o.produtos.length} produto(s)` : ''}</small>${(() => { const r = o.relacionada_id && pegaMesmoApagado('ocorrencia', o.relacionada_id); return r ? `<br><small class="vinc-lin">↳ Vinculado a Nº ${r.numero} (${(r.origem || 'Escritório').toLowerCase()}, ${fdata(r.data_ocorrencia).slice(0, 5)})</small>` : ''; })()}</button>`)}</div>
-    </section><div class="ficha">${ED ? fichaOcorrencia() : '<div class="card vazio">Escolha uma ocorrência na lista ou clique em "+ Nova ocorrência".</div>'}</div></div>`;
+    <div class="itens"><div class="itens-cab">${lst.length} ocorrência(s)${FOC.situacao && !FOC.prazo ? ' ' + FOC.situacao.toLowerCase() + (lst.length === 1 ? '' : 's') : ''}${FOC.prazo ? ` <span class="chip-f">${esc(FOC.prazo.toLowerCase())} <button type="button" id="fo-tiraprazo" aria-label="Tirar o filtro de prazo">✕</button></span>` : ''} <button type="button" class="link" id="fo-limpa">limpar filtros</button></div>${diarioOcorrencias(lst, o => `<button class="item ${ED && o.id === ED.id ? 'on' : ''}" onclick="ROLA_OC=scrollY;TOPO_OC=true;ir('ocorrencias','${o.id}')"><span class="ori-ic ${o.origem === 'Campo' ? 'c' : 'e'}" title="Ocorrência de ${o.origem || 'Escritório'}">${o.origem === 'Campo' ? 'C' : 'E'}</span><b>Nº ${o.numero} · ${esc(o.natureza)}</b> ${badgeStatus(o.situacao)} ${atrasada(o) ? `<span class="badge b-verm">${diasAtraso(o)} d atraso</span>` : ''}<br><small>${fdata(o.data_ocorrencia)} · ${esc(talhoesOcTxt(o))}${anexosVivos(o).length ? ' · 📎 ' + anexosVivos(o).length : ''}</small><br><small>${esc(nomeProdutor(produtorOc(o)))} · ${esc(o.alvo)}${(o.produtos || []).length ? ` · ${o.produtos.length} produto(s)` : ''}</small>${(() => { const r = o.relacionada_id && pegaMesmoApagado('ocorrencia', o.relacionada_id); return r ? `<br><small class="vinc-lin">↳ Vinculado a Nº ${r.numero} (${(r.origem || 'Escritório').toLowerCase()}, ${fdata(r.data_ocorrencia).slice(0, 5)})</small>` : ''; })()}</button>`)}</div>
+    </section><div class="ficha">${ED ? fichaOcorrencia() : ''}</div></div>`;
   const osh = $('#o-shape'); if (osh) osh.onclick = () => exportarShapeOc(lst);
+  if (!ED && ROLA_OC != null) { const y = ROLA_OC; ROLA_OC = null; requestAnimationFrame(() => scrollTo(0, y)); } // volta ao mesmo ponto da lista
+  if (ED && TOPO_OC) { TOPO_OC = false; requestAnimationFrame(() => scrollTo(0, 0)); } // abriu: começa do topo
   $('#o-nova').onclick = () => { ED = null; NOVA_OC = null; ir('ocorrencias', 'nova'); };
   ligarFiltrosOc(FOC, 'fo');
   const tp0 = $('#fo-tiraprazo'); if (tp0) tp0.onclick = () => { FOC.prazo = ''; rerender(); };
