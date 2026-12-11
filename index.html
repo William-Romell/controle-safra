@@ -466,7 +466,7 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
-const DBNOME = 'ControleSafra', VERSAO_APP = '4.7';
+const DBNOME = 'ControleSafra', VERSAO_APP = '4.8';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -921,6 +921,9 @@ async function migrar() {
   }
   if (feitas.length !== (CONFIG.listas_semeadas || []).length) { CONFIG.listas_semeadas = feitas; await salvarConfig(); }
   await trocarLporLt();
+  { const m = { 'Muito favorável': 'Favorável', 'Severa': 'Grave' }, mud = []; // escala de consequência simplificada
+    for (const o of MEM.ocorrencia.values()) if (m[o.consequencia]) mud.push({ t: 'ocorrencia', obj: Object.assign(JSON.parse(JSON.stringify(o)), { consequencia: m[o.consequencia] }) });
+    if (mud.length) await salvarVarios(mud); }
 }
 // litro sempre como "Lt" e grama sempre como "gr": L → Lt, L/ha → Lt/ha, g → gr, g/ha → gr/ha; mL e kg ficam como estão.
 // Roda a cada abertura, depois de sincronizar e de importar, então um "L" que chegue de outro aparelho é trocado também.
@@ -2139,7 +2142,7 @@ const ABRANG = ['Um talhão', 'Vários talhões', 'Fazenda inteira', 'Plano inte
 const NSA = 'Não se aplica', temValor = v => !!v && v !== NSA; // "Não se aplica" conta como vazio em textos e indicadores
 const GRAUS = [NSA, 'Baixo', 'Médio', 'Alto'];
 const ACOES = [NSA, 'Imediata', 'Muito urgente', 'Urgente', 'Pouco urgente', 'Não urgente'];
-const CONSEQ = [NSA, 'Muito favorável', 'Favorável', 'Desprezível', 'Desfavorável', 'Grave', 'Severa'];
+const CONSEQ = [NSA, 'Desprezível', 'Favorável', 'Desfavorável', 'Grave'];
 const ATEND = ['Atendida', 'Parcialmente atendida', 'Não atendida'];
 const PONTUAL = ['No prazo', 'Em atraso', 'Adiantada', 'Não se aplica'];
 const IMPACTO = ['Não se aplica', 'Baixo', 'Médio', 'Alto'];
@@ -2402,13 +2405,13 @@ function blocoVincularOc(o) {
   const sel = o.relacionada_id ? pegaMesmoApagado('ocorrencia', o.relacionada_id) : null;
   const linha = x => `<label class="vinc ${x.id === o.relacionada_id ? 'on' : ''}"><input type="radio" name="oc-rel" value="${x.id}" ${x.id === o.relacionada_id ? 'checked' : ''}>
     <span><b>Nº ${x.numero}</b> · ${esc(x.natureza)} · ${fdata(x.data_ocorrencia)} · ${esc(talhoesOcTxt(x))} ${badgeStatus(x.situacao)}<small>${esc(x.descricao || '(sem descrição)')}</small></span></label>`;
-  const abre = !!o._relFiltros, filtrando = !!(nat || bq);
+  const abre = !!o._relFiltros, filtrando = !!(o._relNat || bq);
   return `<div class="bloco" id="oc-bloco-vinc"><div class="tit"><span class="n">2</span>Vincular ocorrência <small class="muted">(opcional)</small></div>
   <div class="vinc-lista" style="margin-bottom:8px"><label class="vinc ${!o.relacionada_id ? 'on' : ''}"><input type="radio" name="oc-rel" value="" ${!o.relacionada_id ? 'checked' : ''}><span><b>Nenhuma</b></span></label></div>
   ${sel ? `<div class="nota">Vinculada a: <b>Nº ${sel.numero}</b> · ${esc(sel.natureza)} · ${fdata(sel.data_ocorrencia)}</div>` : ''}
   <button type="button" class="mini" id="oc-relfiltros">${abre ? 'Esconder filtros' : 'Filtros e busca'}${!abre && filtrando ? ' · filtrando' : ''}</button>
   ${abre ? `<div class="grade" style="margin-top:8px">${campo('Natureza', `<select id="oc-relnat">${optsFixas(NATUREZAS, nat, 'Todas')}</select>`)}${campo('Buscar', `<input id="oc-relbusca" type="search" placeholder="Nº, descrição ou talhão" value="${esc(o._relBusca || '')}">`)}</div>` : ''}
-  <div class="vinc-lista" style="margin-top:8px">${lst.map(linha).join('') || '<div class="nota">Nenhuma ocorrência com estes filtros no plano.</div>'}</div></div>`;
+  ${abre ? `<div class="vinc-lista" style="margin-top:8px">${lst.map(linha).join('') || '<div class="nota">Nenhuma ocorrência com estes filtros no plano.</div>'}</div>` : ''}</div>`;
 }
 // resumo da abertura (ocorrência já aberta): só leitura, com botão para editar
 function resumoAberturaOc(o) {
@@ -3244,7 +3247,7 @@ async function importarDoPrograma(o) {
 'use strict';
 const FPN = { produtor: '', plano: '', cultura: '', fazenda: '', talhao: '', natureza: '', situacao: '', busca: '', ordem: 'Atraso' };
 const ORD_GRAU = { 'Alto': 3, 'Médio': 2, 'Baixo': 1 };
-const NEG = ['Desfavorável', 'Grave', 'Severa'];
+const NEG = ['Desfavorável', 'Grave'];
 // indicadores: base(fechadas) -> [valor, n] ; n = 0 desabilita
 const pct = (arr, f) => arr.length ? [Math.round(100 * arr.filter(f).length / arr.length), arr.length] : [null, 0];
 const media = arr => arr.length ? [Math.round(10 * arr.reduce((s, x) => s + x, 0) / arr.length) / 10, arr.length] : [null, 0];
