@@ -483,7 +483,7 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
-const DBNOME = 'ControleSafra', VERSAO_APP = '5.6';
+const DBNOME = 'ControleSafra', VERSAO_APP = '5.7';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -4119,6 +4119,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     if (reg.waiting && navigator.serviceWorker.controller) oferecer(reg.waiting);
     reg.addEventListener('updatefound', () => { const w = reg.installing; if (!w) return; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) oferecer(w); }); });
     if (navigator.onLine) reg.update().catch(() => { });
+    // o app abre pela página guardada; procura versão nova ao abrir e ao voltar para ele (no máximo a cada 30 min), sem travar a tela
+    let ultBusca = Date.now(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && navigator.onLine && Date.now() - ultBusca > 30 * 60000) { ultBusca = Date.now(); reg.update().catch(() => { }); } });
   }).catch(e => console.warn('service worker', e));
   let recarregou = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recarregou) { recarregou = true; location.reload(); } });
 }
