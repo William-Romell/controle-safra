@@ -2157,12 +2157,12 @@ function textoVariavel(x) {
   if (v.formato === 'Par') { const [a, b] = (v.rotulo || '').split(' / '); return `${v.nome}: ${a} ${f(x.valor) || '—'}${un} · ${b} ${f(x.valor2) || '—'}${un}`; }
   return `${v.nome}: ${f(x.valor) || '—'}${un}`;
 }
-function relatorioTalhao(tp) {
+function relatorioTalhao(tp, R = null) {
   const pl = pega('plano', tp.plano_id), t = pega('talhao', tp.talhao_id) || {};
   const oc = ocorrenciasTP(tp.id).sort((a, b) => (a.data_ocorrencia || '').localeCompare(b.data_ocorrencia || '') || a.numero - b.numero);
   const linha = (r, v) => `<tr><th>${r}</th><td>${v}</td></tr>`;
   // última visita = último dia com registro de campo (ocorrência de campo ou leitura de estágio) neste talhão
-  const ultVis = todos('ocorrencia', o => o.data_ocorrencia && o.data_ocorrencia <= hojeISO() && (o.talhoes || []).includes(tp.id) && (o.origem === 'Campo' || ehLeituraEstagio(o))).map(o => o.data_ocorrencia).sort().pop() || '';
+  const ultVis = ultimaVisitaTP(tp);
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relatório – ${esc(nomeTalhao(tp.talhao_id))}</title><style>
   body{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#1C2B24;margin:20px;font-size:9.5pt;line-height:1.38;-webkit-text-size-adjust:100%;text-size-adjust:100%}h1{font-size:14pt;margin:0 0 4px;color:#175952}h2{break-after:avoid;page-break-after:avoid;font-size:11pt;margin:18px 0 6px;color:#175952;border-bottom:2px solid #175952;padding-bottom:4px}
   table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:5px 8px;border-bottom:1px solid #DCE3DE}table.k th{width:42mm;color:#5B6B63;font-weight:500}table.k th,table.k td{font-size:8.5pt}
@@ -2173,7 +2173,7 @@ function relatorioTalhao(tp) {
   ${linha('Cultura · Variedade', esc(nomeItem(tp.cultura_id) + (tp.variedade_id ? ' · ' + nomeItem(tp.variedade_id) : '')))}${linha('Status', esc(tp.status))}${linha('Período', (inicioTP(tp) ? 'abertura em ' + fdata(inicioTP(tp)) : '—') + (ultVis ? ' até ' + fdata(ultVis) + ' (última visita)' : ''))}${linha('DAP', plantioTP(tp) ? difDias(plantioTP(tp), hojeISO()) + 'd em ' + fdata(hojeISO()) : 'sem data de plantio')}</table>
   ${(tp.variaveis || []).length ? `<h2>Variáveis</h2><table>${tp.variaveis.map(x => `<tr><td>${esc(textoVariavel(x))}</td></tr>`).join('')}</table>` : ''}
   <h2>Histórico do status</h2><table><tr><th>Data</th><th>Status</th><th>OBS</th></tr>${(tp.historico || []).map(h => `<tr><td>${fdata(h.data)}</td><td>${esc(h.status)}</td><td>${esc(h.obs)}</td></tr>`).join('')}</table>
-  ${(h => h ? `<h2>Histórico do talhão</h2>${h}` : '')(historicoTalhaoHTML(tp, hojeISO(), 'hoje'))}
+  ${(dz => (h => `<h2>${dz ? `Registros de ${fdata(dz)} a ${fdata(hojeISO())} <span style="font-weight:400;color:#5B6B63;font-size:9pt">· pontual (${esc((R && R.periodoTxt) || '')})</span>` : 'Histórico do talhão'}</h2>${h || '<div class="m">Nenhum registro neste período.</div>'}`)(historicoTalhaoHTML(tp, hojeISO(), 'hoje', { desde: dz })))(desdeRL(R, tp))}
   <p class="m" style="margin-top:24px">${esc(assinatura())}${CONFIG.tecnico && CONFIG.tecnico.crea ? ' · CREA ' + esc(CONFIG.tecnico.crea) : ''}</p></body></html>`;
   const w = window.open('', '_blank'); if (!w) return toast('O Chrome bloqueou a janela do relatório. Permita pop-ups para este arquivo.', 1);
   w.document.open(); w.document.write(html); w.document.close();
@@ -2707,6 +2707,7 @@ function historicoTalhaoHTML(tp, ate, ref = 'a visita', opc = {}) {
   ls.forEach(v => ev.push({ d: v.data_ocorrencia, h: v.criado_em || '', t: 0, v }));
   ocs.forEach(o => ev.push({ d: o.data_ocorrencia, h: horaOc(o), t: 2, o }));
   if (opc.visita) todos('ocorrencia', o => o.natureza === 'Recomendação' && o.situacao !== 'Fechada' && o.data_ocorrencia === opc.visita && (o.talhoes || []).includes(tp.id)).forEach(o => ev.push({ d: o.data_ocorrencia, h: horaOc(o), t: 3, o }));
+  if (opc.desde) for (let i = ev.length - 1; i >= 0; i--) if (ev[i].d < opc.desde) ev.splice(i, 1); // Pontual: só o período escolhido
   if (!ev.length) return '';
   ev.sort((a, b) => a.d.localeCompare(b.d) || String(a.h).localeCompare(String(b.h)) || a.t - b.t);
   const rep0 = ls.find(v => faseEstadio(v) === 'rep'), fase = x => pl0 && x.d < pl0 ? 0 : rep0 && x.d >= rep0.data_ocorrencia ? 2 : 1;
@@ -2734,7 +2735,7 @@ function historicoTalhaoHTML(tp, ate, ref = 'a visita', opc = {}) {
   <table class="htab"><colgroup><col style="width:21mm"><col style="width:17mm"><col style="width:41mm"><col></colgroup><thead><tr><th>Data</th><th>Estágio</th><th>Registro</th><th>Produtos</th></tr></thead><tbody>${corpo}</tbody></table></div>`;
 }
 
-async function relatorioDiaHTML(d, F = FOC) {
+async function relatorioDiaHTML(d, F = FOC, R = null) {
   const ocs = todos('ocorrencia', o => passaFiltroOc(o, F) && filtraPrazo(o, F) && o.data_ocorrencia === d);
   const leit = F.origem === 'Escritório' ? [] : todos('ocorrencia', v => ehLeituraEstagio(v) && v.data_ocorrencia === d && passaLeituraRel(v, F));
   const prodDe = o => (pegaMesmoApagado('plano', o.plano_id) || {}).produtor_id || '';
@@ -2759,7 +2760,7 @@ async function relatorioDiaHTML(d, F = FOC) {
       const fotosOc = new Map(); // fotos das ocorrências do dia (entram no histórico, na linha de cada ocorrência)
       for (const o of g.os) { const fs = []; for (const a of anexosVivos(o).filter(a => a.foto)) { const u = await fotoDataURL(a); if (u) fs.push(u); } if (fs.length) fotosOc.set(o.id, fs); }
       const cvTal = [nomeItem(tp.cultura_id), tp.variedade_id ? nomeItem(tp.variedade_id) : ''].filter(Boolean).join(' - ');
-      blocos.push(`<div class="tal"><div class="th"><span class="tn">${e(nomeCurtoTP(tp))}</span> <span class="mut">- ${farea(tp.area_plantada)} ha</span>${notaTp(tpId) ? ` <span class="nt" style="color:${notaTp(tpId).cor}">● nota ${fnota(notaTp(tpId).nota)}</span>` : ''}${v ? ` <span class="e">${e(estTxt(v))}</span> <span class="mut"></span>` : ''}${pl0 ? ` <span class="mut">· DAP hoje ${difDias(pl0, hojeISO())}d</span>` : ''}${cvTal ? ` <span class="mut">· ${e(cvTal)}</span>` : ''}</div>${historicoTalhaoHTML(tp, d, 'a visita', { visita: d, fotos: fotosOc }) || '<div class="mut reg">Sem registros neste talhão.</div>'}</div>`);
+      blocos.push(`<div class="tal"><div class="th"><span class="tn">${e(nomeCurtoTP(tp))}</span> <span class="mut">- ${farea(tp.area_plantada)} ha</span>${notaTp(tpId) ? ` <span class="nt" style="color:${notaTp(tpId).cor}">● nota ${fnota(notaTp(tpId).nota)}</span>` : ''}${v ? ` <span class="e">${e(estTxt(v))}</span> <span class="mut"></span>` : ''}${pl0 ? ` <span class="mut">· DAP hoje ${difDias(pl0, hojeISO())}d</span>` : ''}${cvTal ? ` <span class="mut">· ${e(cvTal)}</span>` : ''}</div>${historicoTalhaoHTML(tp, d, 'a visita', { visita: d, fotos: fotosOc, desde: desdeRL(R, tp, d) }) || '<div class="mut reg">Sem registros neste talhão.</div>'}</div>`);
     }
     const nf = os.reduce((a, o) => a + anexosVivos(o).filter(x => x.foto).length, 0), ng = os.filter(o => o.geo).length;
     secs.push(`<section class="folha"><div class="cab"><div><h1>Relatório de visita técnica</h1><div class="sub"><span class="nq">${e(nomeProdutor(pid))}</span>${fazs.map(f => ` · <span class="nq">${e(f.nome + (f.municipio ? ` · ${f.municipio}/${f.uf || ''}` : ''))}</span>`).join('')}<br>${e(culturas.join(', '))}${pls.length ? ' · ' + e(pls.map(nomePlanoCurto).join(', ')) : ''}</div></div><div class="tec">${(t => [[t.titulo ? t.titulo + ':' : '', t.nome].filter(Boolean).join(' '), t.empresa, t.crea ? 'CREA ' + t.crea : ''].filter(Boolean).map(x => `<div>${e(x)}</div>`).join(''))(CONFIG.tecnico || {})}</div></div>
@@ -2785,10 +2786,10 @@ async function relatorioDiaHTML(d, F = FOC) {
   @media (max-width:700px){.folha{padding:14px;margin:8px}.dia{grid-template-columns:1fr 1fr}.cab{flex-direction:column;gap:4px}.tec{text-align:left;max-width:none}}
   </style></head><body><div class="barra"><button onclick="if(window.opener&&!window.opener.closed){try{window.opener.focus()}catch(e){}window.close();setTimeout(function(){history.back()},300)}else{history.back()}">← Voltar ao sistema</button><button id="bpdf" onclick="gerarPdf()">Gerar PDF para enviar</button><button class="so-pc" onclick="print()">Imprimir / Salvar PDF</button><span>Gerar PDF para enviar: cria o arquivo e abre o Compartilhar (WhatsApp, e-mail…).</span></div>${scriptPdfRel('Relatorio_visita_' + d.split('-').reverse().join('-') + (F.produtor ? '_' + nomeArqPdf(nomeProdutor(F.produtor)) : '') + '.pdf')}${secs.join('') || '<section class="folha">Nada registrado neste dia com os filtros atuais.</section>'}</body></html>`;
 }
-async function abrirRelatorioDia(d, F = FOC) {
+async function abrirRelatorioDia(d, F = FOC, R = null) {
   const w = window.open('', '_blank'); // abre já no toque (o navegador não bloqueia); o conteúdo entra em seguida
   if (w) w.document.write('<p style="font-family:sans-serif;padding:20px">Montando o relatório…</p>');
-  const html = await relatorioDiaHTML(d, F);
+  const html = await relatorioDiaHTML(d, F, R);
   if (w) { w.document.open(); w.document.write(html); w.document.close(); return; }
   const u = URL.createObjectURL(new Blob([html], { type: 'text/html' })); location.href = u; // sem janela nova: abre aqui mesmo
 }
@@ -2886,9 +2887,12 @@ function passaLeituraRel(v, F) {
 }
 
 // ---------- guia Relatórios: Visitas (nota da visita), Talhão e Mapa (GeoPackage) ----------
-const FRL = { produtor: '', plano: '', cultura: '', fazenda: '', talhao: '', periodo: '30', tipo: 'Visitas', aberta: '', abertoTp: '' };
+const FRL = { produtor: '', plano: '', cultura: '', fazenda: '', talhao: '', periodo: '30', tipo: 'Visitas', modo: 'Pontual', aberta: '', abertoTp: '' };
 const PERIODOS_RL = [{ v: 'ultima', t: 'Última visita' }, { v: '7', t: 'Últimos 7 dias' }, { v: '30', t: 'Últimos 30 dias' }, { v: '90', t: 'Últimos 90 dias' }, { v: '365', t: 'Último ano' }, { v: 'tudo', t: 'Tudo' }];
 const filtroRelOc = (F, extra = {}) => Object.assign({ produtor: F.produtor, plano: F.plano, cultura: F.cultura, fazenda: F.fazenda, talhao: F.talhao, natureza: '', situacao: '', origem: '', busca: '', prazo: '' }, extra);
+// Tipo do relatório: Pontual = só o que foi registrado no Período escolhido (Última visita = só o dia da visita); Histórico = desde a abertura da safra
+const ultimaVisitaTP = tp => todos('ocorrencia', o => o.data_ocorrencia && o.data_ocorrencia <= hojeISO() && (o.talhoes || []).includes(tp.id) && (o.origem === 'Campo' || ehLeituraEstagio(o))).map(o => o.data_ocorrencia).sort().pop() || '';
+const desdeRL = (F, tp, dVisita) => !F || F.modo !== 'Pontual' || F.periodo === 'tudo' ? '' : F.periodo === 'ultima' ? (dVisita || ultimaVisitaTP(tp)) : inicioPeriodoRL(F);
 const inicioPeriodoRL = F => F.periodo === 'tudo' || F.periodo === 'ultima' ? '' : addDias(hojeISO(), -(+F.periodo || 30));
 const tpNoFiltroRL = (tp, F) => tp && (!F.cultura || tp.cultura_id === F.cultura) && (!F.fazenda || fazTP(tp) === F.fazenda) && (!F.talhao || tp.talhao_id === F.talhao);
 // visita = um dia de campo de um produtor (Ocorrências de Campo e/ou leituras de estágio)
@@ -2948,17 +2952,19 @@ TELAS.relatorios = main => {
     ${campo('Fazenda', `<select id="fr-faz">${opts(o.fazendas, F.fazenda, 'Todas')}</select>`)}
     ${campo('Talhão', `<select id="fr-tal">${optsTalhoesAgrup(o.talhoes, F.talhao, 'Todos')}</select>`)}</div>
     <div class="filtros-linha">${campo('Relatório', `<select id="fr-tipo">${optsFixas(['Visitas', 'Talhão', 'Mapa (GeoPackage)'], F.tipo, null)}</select>`)}
-    ${F.tipo === 'Talhão' ? '' : campo('Período', `<select id="fr-per">${opts(PERIODOS_RL, F.periodo, null)}</select>`)}</div></section>
+    ${F.tipo === 'Mapa (GeoPackage)' ? '' : campo('Tipo', `<select id="fr-modo">${optsFixas(['Pontual', 'Histórico'], F.modo, null)}</select>`)}
+    ${F.tipo === 'Talhão' && F.modo !== 'Pontual' ? '' : campo('Período', `<select id="fr-per">${opts(PERIODOS_RL, F.periodo, null)}</select>`)}</div></section>
     <section class="card">${corpo}</section>`;
   ligarFiltrosOc(F, 'fr');
   $('#fr-tipo').onchange = e => { F.tipo = e.target.value; rerender(); };
+  const md = $('#fr-modo'); if (md) md.onchange = e => { F.modo = e.target.value; rerender(); };
   const per = $('#fr-per'); if (per) per.onchange = e => { F.periodo = e.target.value; rerender(); };
   const vis = () => visitasRel(F), achaV = k => vis().find(v => v.d + '|' + v.pid === k);
   $$('[data-rlvis]').forEach(el => { const f = e => { if (e.target.closest('button')) return; F.aberta = F.aberta === el.dataset.rlvis ? '' : el.dataset.rlvis; F.abertoTp = ''; rerender(); }; el.onclick = f; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(e); } }; });
   $$('[data-rltal]').forEach(el => { const f = () => { F.abertoTp = F.abertoTp === el.dataset.rltal ? '' : el.dataset.rltal; rerender(); }; el.onclick = f; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } }; });
   $$('[data-rloc]').forEach(b => b.onclick = () => { ED = null; ir('ocorrencias', b.dataset.rloc); });
-  $$('[data-rlpdf]').forEach(b => b.onclick = () => { const v = achaV(b.dataset.rlpdf); if (v) abrirRelatorioDia(v.d, filtroRelOc(F, { produtor: v.pid, plano: F.plano })); });
-  $$('[data-rltp]').forEach(b => b.onclick = () => { const tp = pega('talhao_plano', b.dataset.rltp); if (tp) relatorioTalhao(tp); });
+  $$('[data-rlpdf]').forEach(b => b.onclick = () => { const v = achaV(b.dataset.rlpdf); if (v) abrirRelatorioDia(v.d, filtroRelOc(F, { produtor: v.pid, plano: F.plano }), { modo: F.modo, periodo: F.periodo, periodoTxt: (PERIODOS_RL.find(x => x.v === F.periodo) || {}).t }); });
+  $$('[data-rltp]').forEach(b => b.onclick = () => { const tp = pega('talhao_plano', b.dataset.rltp); if (tp) relatorioTalhao(tp, { modo: F.modo, periodo: F.periodo, periodoTxt: (PERIODOS_RL.find(x => x.v === F.periodo) || {}).t }); });
   const sit = $('#fr-sit'); if (sit) sit.onchange = e => { F.situacao = e.target.value; rerender(); };
   const ori = $('#fr-ori'); if (ori) ori.onchange = e => { F.origem = e.target.value; rerender(); };
   const sh = $('#rl-shape'); if (sh) sh.onclick = () => exportarGpkgOc(ocsMapaRL(F));
