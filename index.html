@@ -2166,7 +2166,7 @@ function relatorioTalhao(tp, R = null) {
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relatório – ${esc(nomeTalhao(tp.talhao_id))}</title><style>
   body{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#1C2B24;margin:20px;font-size:9.5pt;line-height:1.38;-webkit-text-size-adjust:100%;text-size-adjust:100%}h1{font-size:14pt;margin:0 0 4px;color:#175952}h2{break-after:avoid;page-break-after:avoid;font-size:11pt;margin:18px 0 6px;color:#175952;border-bottom:2px solid #175952;padding-bottom:4px}
   table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:5px 8px;border-bottom:1px solid #DCE3DE}table.k th{width:42mm;color:#5B6B63;font-weight:500}table.k th,table.k td{font-size:8.5pt}
-  .oc{border:1px solid #DCE3DE;border-radius:8px;padding:10px 12px;margin-bottom:10px;page-break-inside:avoid}${CSS_HIST}.oc b{color:#175952}.m{color:#5B6B63}.bt{margin-bottom:16px}@media print{.bt{display:none}body{margin:12mm}}@media (pointer:coarse){.so-pc{display:none}}
+  .oc{border:1px solid #DCE3DE;border-radius:8px;padding:10px 12px;margin-bottom:10px;page-break-inside:avoid}${CSS_HIST}.oc b{color:#175952}.m{color:#5B6B63}.bt{margin-bottom:16px}@media print{.bt{display:none}body{margin:0}}@media (pointer:coarse){.so-pc{display:none}}
   </style></head><body><div class="bt"><button onclick="if(window.opener&&!window.opener.closed){try{window.opener.focus()}catch(e){}window.close();setTimeout(function(){history.back()},300)}else{history.back()}" style="height:36px;padding:0 16px;margin:0 8px 6px 0;background:#fff;color:#175952;border:1px solid #175952;border-radius:8px;cursor:pointer">← Voltar ao sistema</button><button id="bpdf" onclick="gerarPdf()" style="height:36px;padding:0 16px;margin:0 8px 6px 0;background:#175952;color:#fff;border:0;border-radius:8px;cursor:pointer">Gerar PDF para enviar</button><button class="so-pc" onclick="print()" style="height:36px;padding:0 16px;background:#fff;color:#175952;border:1px solid #175952;border-radius:8px;cursor:pointer">Imprimir / salvar em PDF</button></div>${scriptPdfRel('Relatorio_talhao_' + nomeArqPdf(nomeTalhao(tp.talhao_id)) + '.pdf')}
   <h1>Relatório do Talhão ${esc(nomeTalhao(tp.talhao_id))}</h1><div class="m">${esc(nomePlano(pl))} · emitido em ${fdata(hojeISO())}</div>
   <h2>Dados</h2><table class="k">${linha('Produtor', esc(nomeProdutor(pl.produtor_id)))}${linha('Safra', esc(anoPl(pl) + ' · ' + safraPl(pl)))}${linha('Área plantada', farea(tp.area_plantada) + ' ha')}
@@ -2683,7 +2683,7 @@ async function fotoDataURL(meta) { try { let r = await anxGet(meta.id); if (!(r 
   return await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(''); f.readAsDataURL(b); }); } catch (e) { return ''; } }
 // histórico do talhão até a data da visita: leituras de estágio (guia Estágios) e recomendações REALIZADAS, por fase (layout 1B)
 // DAP = dias após o plantio · DEA = dias entre esta aplicação e a anterior realizada · DAA = dias da aplicação até a visita
-const CSS_HIST = `.hist{margin-top:10px}.ht{font-size:8pt;font-weight:600;color:#1F6B3A;margin-bottom:3px;break-after:avoid;page-break-after:avoid}.ht .mut{font-weight:400;font-size:7pt}
+const CSS_HIST = `*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:12mm}.hist{margin-top:10px}.ht{font-size:8pt;font-weight:600;color:#1F6B3A;margin-bottom:3px;break-after:avoid;page-break-after:avoid}.ht .mut{font-weight:400;font-size:7pt}
   table.htab{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7.5pt;line-height:1.45}.htab th{font-weight:600;color:#5b6b61;text-align:left;border-bottom:0.75pt solid #cfd8d2;padding:2px 4px;font-size:7pt}
   .htab td{padding:2px 4px;border-bottom:0.5pt solid #eef2ef;vertical-align:top}.htab tr{break-inside:avoid;page-break-inside:avoid}.htab tr.hfase td{background:#f4f7f4;font-weight:600;font-size:7pt;color:#5b6b61;padding:1px 4px}.htab tr.hfase{break-after:avoid;page-break-after:avoid}
   .htab .mut{color:#7a877f}.htab td.hreg,.htab td:first-child,.htab .hb{white-space:nowrap}.htab tr.hoc td{background:#fcfcfa}.hdesc{color:#334}.hat{display:flex;flex-wrap:wrap;gap:0 10px;margin-top:1px;font-size:7pt}.hat i{display:inline-block;width:6px;height:6px;border-radius:1px;margin-right:3px}.hgeo{font-size:6.5pt;color:#7a877f;margin-top:1px}.hgeo a{color:#1F6B3A}.hfotos{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}.hfotos img{width:28mm;height:21mm;object-fit:cover;border-radius:2px}.pc em{font-style:normal;color:#5b6b61}.htab{max-width:100%}.hb{display:inline-block;font-size:7pt;font-weight:600;color:#fff;border-radius:3px;padding:0 4px;line-height:12px}.hb.veg{background:#3B8A2E}.hb.rep{background:#E9962A}
@@ -2755,7 +2755,9 @@ async function relatorioDiaHTML(d, F = FOC, R = null) {
     const primeiro = id => { const g = porTp.get(id); return [...g.ls.map(v => v.criado_em), ...g.os.map(horaOc)].filter(Boolean).sort()[0] || '9'; };
     const blocos = [], notaTp = id => notaDe(porTp.get(id).os.filter(o => o.origem === 'Campo')), nv = notaDe(os.filter(o => o.origem === 'Campo'));
     const resumoTal = [...porTp.keys()].map(id => ({ tp: pegaMesmoApagado('talhao_plano', id), n: notaTp(id) })).filter(x => x.tp && x.n).sort((a, b) => a.n.nota - b.n.nota || nomeCurtoTP(a.tp).localeCompare(nomeCurtoTP(b.tp), 'pt-BR'));
-    for (const tpId of [...porTp.keys()].sort((a, b) => primeiro(a).localeCompare(primeiro(b)))) {
+    // do pior para o melhor: menor nota primeiro (o leitor vê os problemas logo no início); talhão só com leitura de estágio (sem nota) vai para o fim
+    const notaOrd = id => { const n = notaTp(id); return n ? n.nota : 99; };
+    for (const tpId of [...porTp.keys()].sort((a, b) => notaOrd(a) - notaOrd(b) || primeiro(a).localeCompare(primeiro(b)))) {
       const tp = pegaMesmoApagado('talhao_plano', tpId); if (!tp) continue; const g = porTp.get(tpId), pl0 = plantioTP(tp);
       const v = g.ls.sort((a, b) => ord(b) - ord(a))[0];
       const fotosOc = new Map(); // fotos das ocorrências do dia (entram no histórico, na linha de cada ocorrência)
@@ -2829,15 +2831,16 @@ async function pdfDoRelatorio(html) {
     fr.style.height = (dc.documentElement.scrollHeight + 40) + 'px';
     const { jsPDF } = window.jspdf, pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
     const mg = 10, larg = 210 - 2 * mg, altPag = 297 - 2 * mg; let pg = 0;
-    for (const alvo of alvos) { // cada produtor (folha) começa numa página nova
-      const caixa = dc.createElement('div'); caixa.setAttribute('data-pdf-caixa', ''); caixa.style.cssText = 'position:relative;overflow:hidden;background:#fff';
+    let nCx = 0;
+    for (const alvo of alvos) { // cada folha (produtor ou talhão) começa numa página nova
+      const idCx = String(nCx++), caixa = dc.createElement('div'); caixa.setAttribute('data-pdf-caixa', idCx); caixa.style.cssText = 'position:relative;overflow:hidden;background:#fff';
       alvo.parentNode.insertBefore(caixa, alvo); caixa.appendChild(alvo); alvo.style.marginTop = '0'; caixa.style.width = alvo.getBoundingClientRect().width + 'px';
       // a página é calculada dentro da cópia que o html2canvas desenha (medida e desenho no mesmo lugar: nada sai cortado)
       let y0 = 0, H = 1, fim = false;
       while (!fim) {
         let y1 = 0, Wc = 1;
         const cv = await html2canvas(caixa, { scale: 1.7, backgroundColor: '#ffffff', logging: false, useCORS: true, windowWidth: 820, onclone: d => {
-          const cx = d.querySelector('[data-pdf-caixa]'), al = cx.firstElementChild; al.style.marginTop = '0'; cx.style.height = 'auto';
+          const cx = d.querySelector(`[data-pdf-caixa="${idCx}"]`), al = cx.firstElementChild; // a folha desta vez (não a primeira do relatório) al.style.marginTop = '0'; cx.style.height = 'auto';
           const r0 = al.getBoundingClientRect(); Wc = r0.width; H = al.scrollHeight; const altPx = altPag * (Wc / larg);
           const med = sel => [...al.querySelectorAll(sel)].map(e => { const r = e.getBoundingClientRect(); return { t: r.top - r0.top, b: r.bottom - r0.top }; });
           const pecas = med('.hl,.hf,.ht,.th,.pc,.reg,.atencao,tr,p,li,h1,h2,h3,.rtal,.dia,.cab,.rod,img,.foto,.oc,.rr-ap,.rr-cl').filter(x => x.b - x.t < altPx * 0.5);
@@ -2848,7 +2851,10 @@ async function pdfDoRelatorio(html) {
           al.style.marginTop = -y0 + 'px'; cx.style.height = Math.ceil(y1 - y0) + 'px';
         } });
         if (pg++) pdf.addPage();
-        pdf.addImage(cv.toDataURL('image/jpeg', 0.82), 'JPEG', mg, mg, larg, (y1 - y0) / (Wc / larg));
+        // a fatia da página: recorta o desenho exatamente na altura calculada (sem esticar nem achatar; o que sobra embaixo é de outra página)
+        const sx = cv.width / Wc, hpx = Math.max(1, Math.min(cv.height, Math.round((y1 - y0) * sx)));
+        const fat = document.createElement('canvas'); fat.width = cv.width; fat.height = hpx; const g2 = fat.getContext('2d'); g2.fillStyle = '#fff'; g2.fillRect(0, 0, fat.width, hpx); g2.drawImage(cv, 0, 0);
+        pdf.addImage(fat.toDataURL('image/jpeg', 0.82), 'JPEG', mg, mg, larg, hpx * larg / cv.width);
         y0 = y1; fim = y0 >= H - 2;
       }
     }
@@ -2951,7 +2957,7 @@ function folhaRecRealizadas(tp) {
   const cartao = x => { const g = new Map();
     [...(x.o.produtos || [])].sort((a, b) => porClasse(a.produto_id, b.produto_id)).forEach(z => { const pr = pegaMesmoApagado('produto', z.produto_id), cl = (pr && pr.classe) || 'Outros', v = z.dose_apl != null && z.dose_apl !== '' ? z.dose_apl : z.dose_rec;
       if (!g.has(cl)) g.set(cl, []); g.get(cl).push(`<span class="pc ${COR_CLASSE(cl)}">${e(pr ? pr.nome : '(produto apagado)')}${fnumDose(v) ? ` <em>${fnumDose(v)} ${e(doseDeUnidade(z.unidade_dose || (pr && pr.unidade) || ''))}</em>` : ''}</span>`); });
-    return `<div class="rr-ap"><div class="rr-fx"><span class="rr-or">${x.i + 1}ª</span><b>Rec. Nº ${x.o.numero}</b><span>${d5(x.d)}</span>${est(x.d)}<span class="rr-es"></span><span class="rr-pi">DAP <b>${x.dap == null ? '—' : x.dap + 'd'}</b></span><span class="rr-pi">DEA <b>${x.dea == null ? '—' : x.dea + 'd'}</b></span><span class="rr-pi">DAA <b>${x.daa}d</b></span></div>
+    return `<div class="rr-ap"><div class="rr-fx"><span class="rr-or">${x.i + 1}ª</span><b>Rec. Nº ${x.o.numero}</b><span>${fdata(x.d)}</span>${est(x.d)}<span class="rr-es"></span><span class="rr-pi"><b>DAP:</b> ${x.dap == null ? '—' : x.dap + 'd'}</span><span class="rr-pi"><b>DEA:</b> ${x.dea == null ? '—' : x.dea + 'd'}</span><span class="rr-pi"><b>DAA:</b> ${x.daa}d</span></div>
       <div class="rr-gr">${[...g].map(([cl, ps]) => `<div class="rr-cl"><span class="rr-c">${e(cl)}</span><span class="rr-ps">${ps.join('')}</span></div>`).join('') || '<span class="mut">Sem produtos.</span>'}</div></div>`; };
   return `<section class="folha"><div class="cab"><div><h1>Recomendações realizadas</h1><div class="sub"><span class="nq">${e(nomeProdutor(pl.produtor_id))}</span>${f.nome ? ` · <span class="nq">${e(f.nome + (f.municipio ? ` · ${f.municipio}/${f.uf || ''}` : ''))}</span>` : ''}<br>${e(cv || 'sem cultura')} · ${e(anoPl(pl) + ' · ' + safraPl(pl))} · da 1ª aplicação até ${fdata(H)}</div></div><div class="tec">${tec}</div></div>
     <div class="rr-tt"><div class="rr-tn">${e(t.nome || nomeTalhao(tp.talhao_id))} - ${farea(tp.area_plantada)} ha <span>· ${e(cv)}${pl0 ? ' · plantio ' + fdata(pl0) : ''}</span></div>
@@ -2971,7 +2977,7 @@ function relatorioRecRealizadas(tps, titulo) {
   .rr-tn{font-size:11pt;color:#fff;background:#175952;padding:5px 9px;border-radius:4px;font-weight:600}.rr-tn span{color:#d6e8da;font-weight:400}.rr-res{font-size:8pt;color:#5B6B63;margin:4px 0 8px}
   .rr-ap{margin:0 0 7px;border:1px solid #DCE3DE;border-radius:5px;overflow:hidden;break-inside:avoid;page-break-inside:avoid}
   .rr-fx{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;background:#F1F5F1;padding:4px 8px;font-size:8.5pt}.rr-or{font-weight:700;color:#175952;font-size:10pt;margin-right:2px}.rr-es{flex:1}
-  .rr-pi{display:inline-block;border:1px solid #C9D6CC;background:#fff;border-radius:10px;padding:0 7px;font-size:7.5pt;color:#5B6B63;white-space:nowrap}.rr-pi b{color:#1C2B24}
+  .rr-pi{display:inline-block;border:1px solid #C9D6CC;background:#fff;border-radius:10px;padding:0 7px;font-size:7.5pt;color:#1C2B24;font-weight:700;white-space:nowrap}.rr-pi b{color:#175952;font-weight:700}
   .rr-gr{padding:4px 8px 5px;font-size:8pt;line-height:1.6}.rr-cl{display:flex;gap:4px}.rr-c{flex:none;width:62px;color:#7a877f;font-size:7.5pt}.rr-ps{flex:1}.rr-leg{font-size:7.5pt;color:#5B6B63;margin-top:8px}
   ${CSS_HIST}.pc{white-space:normal}
   @media print{.barra{display:none}body{background:#fff}.folha{box-shadow:none;margin:0;padding:0;max-width:none}.folha+.folha{break-before:page;page-break-before:always}}
