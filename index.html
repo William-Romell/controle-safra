@@ -88,7 +88,7 @@ td .mini{margin-top:0}
 .campo{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
 .campo>label{font-size:13px;font-weight:600;color:var(--tinta2);margin-bottom:6px}
 .campo.larg{grid-column:1/-1}
-input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;display:block;text-align:center}input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:center;margin:0 auto}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;display:block;text-align:center;line-height:40px;padding-top:0;padding-bottom:0}input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:center;margin:0 auto;padding:0;line-height:inherit;min-height:1.2em}
 input,select,textarea{width:100%;height:42px;border:1px solid #CBD4CA;border-radius:10px;padding:0 12px;font:14px var(--texto);background:var(--sup);color:var(--tinta);transition:border-color .12s,box-shadow .12s}
 input:hover,select:hover,textarea:hover{border-color:#AEBBAE}
 textarea{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
@@ -382,7 +382,7 @@ table.t.plano .falta{font-size:12.5px;font-weight:600;color:#94650A}
   .resumo>div{border-left:0;border-top:1px solid var(--linha2)}.resumo>div:first-child{border-top:0}
   .tiles,.ind{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tile .v{font-size:30px}
-  input,select,textarea{font-size:16px;height:46px} /* 16px evita o zoom automático do iPhone */
+  input,select,textarea{font-size:16px;height:46px}input[type=date],input[type=time]{line-height:44px} /* 16px evita o zoom automático do iPhone */
   textarea{height:auto}
   .btn{height:46px}
   table.t{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
@@ -4232,20 +4232,25 @@ async function sincronizar(tentativa = 1, auto = false) {
     SYNC.base = {}; final.forEach(r => { SYNC.base[r.id] = r.alterado_em; });
     SYNC.ultima = agoraISO(); await gravarSync();
     let ax = { ok: 0, falha: 0 }; try { ax = await enviarAnexos(); await liberarEspacoAnexos(); } catch (e) { console.error(e); }
-    SYNC.pendente_conflito = false; await gravarSync();
+    SYNC.pendente_conflito = false; SYNC.erro = ''; await gravarSync();
     const nDesc = j.descem.filter(r => r.id !== 'config').length, nSob = j.sobem.filter(r => r.id !== 'config').length;
     if (auto) { if (nDesc || nSob || ax.ok) toast(`Sincronizado automaticamente: ${nDesc} chegaram, ${nSob} subiram.`);
       if (nDesc && !sujo && !modalResolver) { if (ED && ED.id && MEM.ocorrencia.get(ED.id)) ED = JSON.parse(JSON.stringify(MEM.ocorrencia.get(ED.id))); rerender(); } else $$('button.selo[data-sync]').forEach(b => { b.outerHTML = seloSync(); }); return; }
     toast(`Sincronizado: ${j.descem.filter(r => r.id !== 'config').length} chegaram, ${j.sobem.filter(r => r.id !== 'config').length} subiram.${ax.ok ? ` ${ax.ok} anexo(s) enviado(s).` : ''}${ax.falha ? ` ${ax.falha} anexo(s) não subiram e tentam de novo na próxima sincronização.` : ''}`);
     rerender();
-  } catch (e) { console.error(e); if (auto) agendarSync(5 * 60000); else aviso('Não foi possível sincronizar', e.message + '\n\nNada foi alterado neste aparelho.'); }
-  finally { sincronizando = false; marcarBotoesSync(false); }
+  } catch (e) { console.error(e); try { SYNC.erro = e.message; await gravarSync(); } catch (x) { } if (auto) agendarSync(5 * 60000); else aviso('Não foi possível sincronizar', e.message + '\n\nNada foi alterado neste aparelho.'); }
+  finally { sincronizando = false; marcarBotoesSync(false); trocaSeloSync(); }
 }
 // sincronização automática: ao abrir, ~20 s depois de salvar, quando a internet volta, ao voltar para o app e a cada 10 min
 let timerSync = null;
-function agendarSync(ms = 20000) { if (typeof syncConfigurado !== 'function' || !syncConfigurado()) return; clearTimeout(timerSync); timerSync = setTimeout(() => sincronizar(1, true), ms); }
+function agendarSync(ms = 10000) { if (typeof syncConfigurado !== 'function' || !syncConfigurado()) return; try { trocaSeloSync(); } catch (e) { } clearTimeout(timerSync); timerSync = setTimeout(() => sincronizar(1, true), ms); }
 window.addEventListener('online', () => agendarSync(3000));
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SYNC && SYNC.ultima && Date.now() - Date.parse(SYNC.ultima) > 5 * 60000) agendarSync(2000); });
+document.addEventListener('visibilitychange', () => {
+  if (!SYNC || !SYNC.ultima || typeof syncConfigurado !== 'function' || !syncConfigurado()) return;
+  if (document.visibilityState === 'hidden') { if (pendentesSync() && !sujo && !sincronizando && navigator.onLine !== false) sincronizar(1, true); return; } // saindo do app com coleta nova: tenta mandar antes que o iPhone congele a página
+  if (pendentesSync() || Date.now() - Date.parse(SYNC.ultima) > 5 * 60000) agendarSync(2000);
+});
+const trocaSeloSync = () => $$('button.selo[data-sync]').forEach(b => { b.outerHTML = seloSync(); });
 setInterval(() => { if (document.visibilityState === 'visible') agendarSync(1000); }, 10 * 60000);
 // aparelho novo (sem dados próprios): recebe tudo do GitHub, sem misturar com as listas iniciais dele
 async function receberTudo(pacote) {
@@ -4266,11 +4271,15 @@ async function desfazerSync() {
 }
 
 // ---------- selo do topo ----------
+// registros alterados neste aparelho desde a última sincronização (ainda não estão no GitHub)
+function pendentesSync() { if (!SYNC || !SYNC.ultima) return 0; const b = SYNC.base || {}; let n = 0; TABELAS.forEach(t => { for (const r of MEM[t].values()) if (b[r.id] !== r.alterado_em) n++; }); return n; }
 function seloSync() {
   if (!syncConfigurado()) return '';
   if (navigator.onLine === false) return `<button class="selo alerta" data-sync onclick="sincronizar()" title="Sem internet: tudo fica guardado neste aparelho">Sem sinal · sincronizar depois</button>`;
   if (!SYNC.ultima) return `<button class="selo alerta" data-sync onclick="sincronizar()">Sincronizar (nunca)</button>`;
   if (SYNC.pendente_conflito) return `<button class="selo vermelho" data-sync onclick="sincronizar()" title="Há registros alterados nos dois aparelhos">Sincronizar · escolher versões</button>`;
+  if (SYNC.erro) return `<button class="selo vermelho" data-sync onclick="sincronizar()" title="${esc(SYNC.erro)}">Não sincronizou · tocar para tentar</button>`;
+  const pend = pendentesSync(); if (pend) return `<button class="selo alerta" data-sync onclick="sincronizar()" title="Alterações feitas aqui que ainda não foram para o GitHub">${pend} a enviar · sincronizar</button>`;
   const h = (Date.now() - Date.parse(SYNC.ultima)) / 36e5, d = Math.floor(h / 24);
   const txt = h < 1 ? 'agora há pouco' : h < 24 ? `há ${Math.floor(h)} h` : d === 1 ? 'há 1 dia' : `há ${d} dias`;
   return `<button class="selo ${d >= 3 ? 'vermelho' : d >= 1 ? 'alerta' : 'ok'}" data-sync onclick="sincronizar()" title="Tocar para sincronizar">Sincronizado ${txt}</button>`;
