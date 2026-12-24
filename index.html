@@ -2679,7 +2679,7 @@ function mensagemDia(d, ocs, leituras) {
 // Horas = momento do registro no campo: captura do GPS; sem GPS, quando a ocorrência / o estágio foi salvo. O rodapé traz a hora em que o relatório foi gerado.
 const hhmmss = iso => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
 const horaOc = o => (o.geo && o.geo.em) || o.criado_em || '';
-async function fotoDataURL(meta) { try { const r = await anxGet(meta.id); const dados = r && (r.dados || r.mini); if (!dados) return ''; const b = new Blob([dados], { type: r.dados ? (r.tipo || 'image/jpeg') : 'image/jpeg' });
+async function fotoDataURL(meta) { try { let r = await anxGet(meta.id); if (!(r && (r.dados || r.mini))) r = await conteudoAnexo(meta).catch(() => null); const dados = r && (r.dados || r.mini); if (!dados) return ''; const b = new Blob([dados], { type: r.dados ? (r.tipo || 'image/jpeg') : 'image/jpeg' });
   return await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(''); f.readAsDataURL(b); }); } catch (e) { return ''; } }
 // histórico do talhão até a data da visita: leituras de estágio (guia Estágios) e recomendações REALIZADAS, por fase (layout 1B)
 // DAP = dias após o plantio · DEA = dias entre esta aplicação e a anterior realizada · DAA = dias da aplicação até a visita
@@ -3899,6 +3899,16 @@ async function enviarAnexos() {
   }
   return { ok, falha };
 }
+// no computador (que guarda tudo): depois de sincronizar, baixa do GitHub as fotos/arquivos que vieram de outro aparelho
+async function baixarAnexosFaltantes() {
+  if (diasAnexo() !== 0 || navigator.onLine === false) return { ok: 0, falha: 0 };
+  let ok = 0, falha = 0;
+  for (const o of MEM.ocorrencia.values()) for (const m of anexosVivos(o)) {
+    const r = await anxGet(m.id); if (r && r.dados) continue;
+    try { (await conteudoAnexo(m)) ? ok++ : falha++; } catch (e) { falha++; }
+  }
+  return { ok, falha };
+}
 // cópia (.json): anexos vão juntos e voltam na importação
 async function anexosParaCopia() {
   const usados = new Map(); for (const o of MEM.ocorrencia.values()) anexosVivos(o).forEach(a => usados.set(a.id, a));
@@ -4231,12 +4241,13 @@ async function sincronizar(tentativa = 1, auto = false) {
     await carregarTudo();
     SYNC.base = {}; final.forEach(r => { SYNC.base[r.id] = r.alterado_em; });
     SYNC.ultima = agoraISO(); await gravarSync();
-    let ax = { ok: 0, falha: 0 }; try { ax = await enviarAnexos(); await liberarEspacoAnexos(); } catch (e) { console.error(e); }
+    let ax = { ok: 0, falha: 0 }, bx = { ok: 0, falha: 0 }; try { ax = await enviarAnexos(); await liberarEspacoAnexos(); } catch (e) { console.error(e); }
+    try { bx = await baixarAnexosFaltantes(); } catch (e) { console.error(e); }
     SYNC.pendente_conflito = false; SYNC.erro = ''; await gravarSync();
     const nDesc = j.descem.filter(r => r.id !== 'config').length, nSob = j.sobem.filter(r => r.id !== 'config').length;
-    if (auto) { if (nDesc || nSob || ax.ok) toast(`Sincronizado automaticamente: ${nDesc} chegaram, ${nSob} subiram.`);
+    if (auto) { if (nDesc || nSob || ax.ok || bx.ok) toast(`Sincronizado automaticamente: ${nDesc} chegaram, ${nSob} subiram.${bx.ok ? ` ${bx.ok} foto(s)/arquivo(s) baixado(s).` : ''}`);
       if (nDesc && !sujo && !modalResolver) { if (ED && ED.id && MEM.ocorrencia.get(ED.id)) ED = JSON.parse(JSON.stringify(MEM.ocorrencia.get(ED.id))); rerender(); } else $$('button.selo[data-sync]').forEach(b => { b.outerHTML = seloSync(); }); return; }
-    toast(`Sincronizado: ${j.descem.filter(r => r.id !== 'config').length} chegaram, ${j.sobem.filter(r => r.id !== 'config').length} subiram.${ax.ok ? ` ${ax.ok} anexo(s) enviado(s).` : ''}${ax.falha ? ` ${ax.falha} anexo(s) não subiram e tentam de novo na próxima sincronização.` : ''}`);
+    toast(`Sincronizado: ${j.descem.filter(r => r.id !== 'config').length} chegaram, ${j.sobem.filter(r => r.id !== 'config').length} subiram.${ax.ok ? ` ${ax.ok} anexo(s) enviado(s).` : ''}${bx.ok ? ` ${bx.ok} foto(s)/arquivo(s) baixado(s) do outro aparelho.` : ''}${bx.falha ? ` ${bx.falha} foto(s) ainda não estão no GitHub (o outro aparelho precisa sincronizar com internet).` : ''}${ax.falha ? ` ${ax.falha} anexo(s) não subiram e tentam de novo na próxima sincronização.` : ''}`);
     rerender();
   } catch (e) { console.error(e); try { SYNC.erro = e.message; await gravarSync(); } catch (x) { } if (auto) agendarSync(5 * 60000); else aviso('Não foi possível sincronizar', e.message + '\n\nNada foi alterado neste aparelho.'); }
   finally { sincronizando = false; marcarBotoesSync(false); trocaSeloSync(); }
