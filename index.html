@@ -2840,8 +2840,8 @@ async function pdfDoRelatorio(html) {
           const cx = d.querySelector('[data-pdf-caixa]'), al = cx.firstElementChild; al.style.marginTop = '0'; cx.style.height = 'auto';
           const r0 = al.getBoundingClientRect(); Wc = r0.width; H = al.scrollHeight; const altPx = altPag * (Wc / larg);
           const med = sel => [...al.querySelectorAll(sel)].map(e => { const r = e.getBoundingClientRect(); return { t: r.top - r0.top, b: r.bottom - r0.top }; });
-          const pecas = med('.hl,.hf,.ht,.th,.pc,.reg,.atencao,tr,p,li,h1,h2,h3,.rtal,.dia,.cab,.rod,img,.foto,.oc').filter(x => x.b - x.t < altPx * 0.5);
-          const titulos = med('.th,.hf,.ht,h2,h3,.hfase,.htab thead').map(x => ({ t: x.t, b: x.b + 22 }));
+          const pecas = med('.hl,.hf,.ht,.th,.pc,.reg,.atencao,tr,p,li,h1,h2,h3,.rtal,.dia,.cab,.rod,img,.foto,.oc,.rr-ap,.rr-cl').filter(x => x.b - x.t < altPx * 0.5);
+          const titulos = med('.th,.hf,.ht,h2,h3,.hfase,.htab thead,.rr-tt').map(x => ({ t: x.t, b: x.b + 22 }));
           const proibido = y => pecas.some(f => y > f.t + 0.5 && y < f.b - 0.5) || titulos.some(f => y > f.t + 0.5 && y < f.b);
           y1 = Math.min(H, y0 + altPx);
           if (y1 < H) { const c = [...new Set([...pecas.map(x => x.t), ...pecas.map(x => x.b), ...med('.tal,.hist,.hg').map(x => x.t)])].filter(y => y > y0 + altPx * 0.35 && y <= y1 && !proibido(y)).sort((a, b) => a - b); if (c.length) y1 = c[c.length - 1]; }
@@ -2935,6 +2935,62 @@ function htmlTalhaoRL(F) {
     return `<div class="rl-vis"><div class="rl-vt"><div>${esc(rotTalhao(pegaMesmoApagado('talhao', tp.talhao_id), tp.area_plantada))}</div><small>${esc(nomePlanoCurto(pl))} · ${esc(nomeItem(tp.cultura_id) || 'sem cultura')} · ${ocorrenciasTP(tp.id).length} ocorrência(s)</small></div><div class="rl-bts"><button type="button" class="btn sec pq" data-rltp="${tp.id}">Abrir relatório</button></div></div>`;
   }).join('');
 }
+
+// ---------- relatório Recomendações realizadas (layout A4): da 1ª aplicação da safra até a data do relatório ----------
+const recsRealizadasTP = tp => todos('ocorrencia', o => o.natureza === 'Recomendação' && o.situacao === 'Fechada' && (o.talhoes || []).includes(tp.id) && dataAplicacao(o) && dataAplicacao(o) >= (inicioTP(tp) || '') && dataAplicacao(o) <= hojeISO())
+  .sort((a, b) => dataAplicacao(a).localeCompare(dataAplicacao(b)) || a.numero - b.numero);
+function folhaRecRealizadas(tp) {
+  const e = esc, H = hojeISO(), d5 = d => fdata(d).slice(0, 5), pl = pegaMesmoApagado('plano', tp.plano_id) || {}, t = pegaMesmoApagado('talhao', tp.talhao_id) || {}, f = pegaMesmoApagado('fazenda', t.fazenda_id) || {};
+  const pl0 = plantioTP(tp), rs = recsRealizadasTP(tp), leit = leiturasDoTalhao(tp.id);
+  const estV = d => leit.filter(v => v.data_ocorrencia <= d).sort((a, b) => b.data_ocorrencia.localeCompare(a.data_ocorrencia))[0];
+  const est = d => { const v = estV(d); return v ? `<span class="hb ${faseEstadio(v) === 'rep' ? 'rep' : 'veg'}">${e(estTxt(v))}</span>` : ''; };
+  let ant = ''; const A = rs.map((o, i) => { const d = dataAplicacao(o), dea = ant ? difDias(ant, d) : null; ant = d; return { o, i, d, dea, dap: pl0 ? difDias(pl0, d) : null, daa: difDias(d, H) }; });
+  const deas = A.filter(x => x.dea != null).map(x => x.dea), med = deas.length ? Math.round(deas.reduce((a, b) => a + b, 0) / deas.length) : null, ult = A[A.length - 1];
+  const cv = [nomeItem(tp.cultura_id), tp.variedade_id ? nomeItem(tp.variedade_id) : ''].filter(Boolean).join(' - ');
+  const tec = (t => [[t.titulo ? t.titulo + ':' : '', t.nome].filter(Boolean).join(' '), t.empresa, t.crea ? 'CREA ' + t.crea : ''].filter(Boolean).map(x => `<div>${e(x)}</div>`).join(''))(CONFIG.tecnico || {});
+  const cartao = x => { const g = new Map();
+    [...(x.o.produtos || [])].sort((a, b) => porClasse(a.produto_id, b.produto_id)).forEach(z => { const pr = pegaMesmoApagado('produto', z.produto_id), cl = (pr && pr.classe) || 'Outros', v = z.dose_apl != null && z.dose_apl !== '' ? z.dose_apl : z.dose_rec;
+      if (!g.has(cl)) g.set(cl, []); g.get(cl).push(`<span class="pc ${COR_CLASSE(cl)}">${e(pr ? pr.nome : '(produto apagado)')}${fnumDose(v) ? ` <em>${fnumDose(v)} ${e(doseDeUnidade(z.unidade_dose || (pr && pr.unidade) || ''))}</em>` : ''}</span>`); });
+    return `<div class="rr-ap"><div class="rr-fx"><span class="rr-or">${x.i + 1}ª</span><b>Rec. Nº ${x.o.numero}</b><span>${d5(x.d)}</span>${est(x.d)}<span class="rr-es"></span><span class="rr-pi">DAP <b>${x.dap == null ? '—' : x.dap + 'd'}</b></span><span class="rr-pi">DEA <b>${x.dea == null ? '—' : x.dea + 'd'}</b></span><span class="rr-pi">DAA <b>${x.daa}d</b></span></div>
+      <div class="rr-gr">${[...g].map(([cl, ps]) => `<div class="rr-cl"><span class="rr-c">${e(cl)}</span><span class="rr-ps">${ps.join('')}</span></div>`).join('') || '<span class="mut">Sem produtos.</span>'}</div></div>`; };
+  return `<section class="folha"><div class="cab"><div><h1>Recomendações realizadas</h1><div class="sub"><span class="nq">${e(nomeProdutor(pl.produtor_id))}</span>${f.nome ? ` · <span class="nq">${e(f.nome + (f.municipio ? ` · ${f.municipio}/${f.uf || ''}` : ''))}</span>` : ''}<br>${e(cv || 'sem cultura')} · ${e(anoPl(pl) + ' · ' + safraPl(pl))} · da 1ª aplicação até ${fdata(H)}</div></div><div class="tec">${tec}</div></div>
+    <div class="rr-tt"><div class="rr-tn">${e(t.nome || nomeTalhao(tp.talhao_id))} - ${farea(tp.area_plantada)} ha <span>· ${e(cv)}${pl0 ? ' · plantio ' + fdata(pl0) : ''}</span></div>
+    <div class="rr-res">${A.length ? `${A.length} aplicaç${A.length > 1 ? 'ões' : 'ão'} realizada${A.length > 1 ? 's' : ''}${med != null ? ` · intervalo médio ${med} dias` : ''} · última em ${fdata(ult.d)} (DAA ${ult.daa}d)` : 'Nenhuma recomendação realizada até hoje.'}</div></div>
+    ${A.map(cartao).join('')}
+    <div class="rr-leg">DAP = dias após o plantio na data da aplicação · DEA = dias entre aplicações · DAA = dias da aplicação até ${fdata(H)}</div></section>`;
+}
+function relatorioRecRealizadas(tps, titulo) {
+  const w = window.open('', '_blank'); if (!w) return toast('O navegador bloqueou a janela do relatório. Permita pop-ups.', 1);
+  const nome = 'Recomendacoes_realizadas_' + nomeArqPdf(titulo) + '.pdf';
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recomendações realizadas – ${esc(titulo)}</title><style>
+  body{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#1C2B24;margin:0;background:#EEF1EE;font-size:9.5pt;line-height:1.38;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  .barra{padding:10px 16px;background:#175952;position:sticky;top:0;z-index:2}.barra button{height:36px;padding:0 16px;margin:0 8px 0 0;background:#fff;color:#175952;border:0;border-radius:8px;cursor:pointer;font:600 13px Inter,Arial,sans-serif}
+  .folha{background:#fff;max-width:794px;box-sizing:border-box;margin:14px auto;padding:24px 30px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+  h1{font-size:14pt;color:#175952;margin:0 0 3px}.sub{color:#5B6B63;font-size:8.5pt;line-height:1.45}.nq{white-space:nowrap}.cab{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid #175952;padding-bottom:8px;margin-bottom:12px}.tec{text-align:right;font-size:8.5pt}.tec div:first-child{font-weight:700}
+  .mut{color:#7a877f}.hb{display:inline-block;padding:0 5px;border-radius:3px;font-size:7pt;font-weight:700;color:#fff;background:#3C8A3F;white-space:nowrap}.hb.rep{background:#E0902A}
+  .rr-tn{font-size:11pt;color:#fff;background:#175952;padding:5px 9px;border-radius:4px;font-weight:600}.rr-tn span{color:#d6e8da;font-weight:400}.rr-res{font-size:8pt;color:#5B6B63;margin:4px 0 8px}
+  .rr-ap{margin:0 0 7px;border:1px solid #DCE3DE;border-radius:5px;overflow:hidden;break-inside:avoid;page-break-inside:avoid}
+  .rr-fx{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;background:#F1F5F1;padding:4px 8px;font-size:8.5pt}.rr-or{font-weight:700;color:#175952;font-size:10pt;margin-right:2px}.rr-es{flex:1}
+  .rr-pi{display:inline-block;border:1px solid #C9D6CC;background:#fff;border-radius:10px;padding:0 7px;font-size:7.5pt;color:#5B6B63;white-space:nowrap}.rr-pi b{color:#1C2B24}
+  .rr-gr{padding:4px 8px 5px;font-size:8pt;line-height:1.6}.rr-cl{display:flex;gap:4px}.rr-c{flex:none;width:62px;color:#7a877f;font-size:7.5pt}.rr-ps{flex:1}.rr-leg{font-size:7.5pt;color:#5B6B63;margin-top:8px}
+  ${CSS_HIST}.pc{white-space:normal}
+  @media print{.barra{display:none}body{background:#fff}.folha{box-shadow:none;margin:0;padding:0;max-width:none}.folha+.folha{break-before:page;page-break-before:always}}
+  @media (pointer:coarse){.so-pc{display:none}}
+  @media (max-width:700px){.folha{padding:14px;margin:8px}.cab{flex-direction:column;gap:4px}.tec{text-align:left}.rr-c{width:auto;display:block}.rr-cl{display:block}}
+  </style></head><body><div class="barra"><button onclick="if(window.opener&&!window.opener.closed){try{window.opener.focus()}catch(e){}window.close();setTimeout(function(){history.back()},300)}else{history.back()}">← Voltar ao sistema</button><button id="bpdf" onclick="gerarPdf()">Gerar PDF para enviar</button><button class="so-pc" onclick="print()">Imprimir / salvar em PDF</button></div>
+  ${tps.map(folhaRecRealizadas).join('')}${scriptPdfRel(nome)}</body></html>`;
+  w.document.open(); w.document.write(html); w.document.close();
+}
+function htmlRecRealRL(F) {
+  const tps = planosFiltro(F).flatMap(pl => talhoesPlano(pl.id)).filter(tp => tpNoFiltroRL(tp, F))
+    .sort((a, b) => nomePlanoCurto(pegaMesmoApagado('plano', a.plano_id) || {}).localeCompare(nomePlanoCurto(pegaMesmoApagado('plano', b.plano_id) || {}), 'pt-BR') || fazTP(a).localeCompare(fazTP(b)) || nomeCurtoTP(a).localeCompare(nomeCurtoTP(b), 'pt-BR'));
+  if (!tps.length) return '<div class="vazio">Nenhum talhão de plano com estes filtros.</div>';
+  const com = tps.filter(tp => recsRealizadasTP(tp).length);
+  return `<div class="nota" style="margin-top:0">Todas as recomendações realizadas, da 1ª aplicação da safra até hoje, com DAP, DEA e DAA de cada aplicação e os produtos por classe. Cada talhão sai numa página.</div>
+    <div class="rl-vis"><div class="rl-vt"><div><b>Todos os talhões da lista</b></div><small>${com.length} talhão(ões) com aplicação realizada${tps.length - com.length ? ` · ${tps.length - com.length} sem nenhuma (ficam de fora)` : ''}</small></div><div class="rl-bts"><button type="button" class="btn pq" id="rl-rr-todos" ${com.length ? '' : 'disabled'}>Abrir relatório (${com.length})</button></div></div>`
+    + tps.map(tp => { const pl = pegaMesmoApagado('plano', tp.plano_id) || {}, n = recsRealizadasTP(tp).length;
+      return `<div class="rl-vis"><div class="rl-vt"><div>${esc(rotTalhao(pegaMesmoApagado('talhao', tp.talhao_id), tp.area_plantada))}</div><small>${esc(nomePlanoCurto(pl))} · ${esc(nomeItem(tp.cultura_id) || 'sem cultura')} · ${n ? n + ' aplicação(ões) realizada(s)' : 'nenhuma aplicação realizada'}</small></div><div class="rl-bts"><button type="button" class="btn sec pq" data-rlrr="${tp.id}" ${n ? '' : 'disabled'}>Abrir</button></div></div>`; }).join('');
+}
 function ocsMapaRL(F) { const ini = inicioPeriodoRL(F); return todos('ocorrencia', o => passaFiltroOc(o, filtroRelOc(F, { situacao: F.situacao || '', origem: F.origem || '' })) && (!ini || (o.data_ocorrencia || '') >= ini)); }
 function htmlMapaRL(F) {
   const os = ocsMapaRL(F), cg = os.filter(o => o.geo);
@@ -2944,7 +3000,7 @@ function htmlMapaRL(F) {
 }
 TELAS.relatorios = main => {
   const F = FRL; ajustaFiltroOc(F);
-  const corpo = F.tipo === 'Talhão' ? htmlTalhaoRL(F) : F.tipo === 'Mapa (GeoPackage)' ? htmlMapaRL(F) : htmlVisitasRL(F);
+  const corpo = F.tipo === 'Talhão' ? htmlTalhaoRL(F) : F.tipo === 'Mapa (GeoPackage)' ? htmlMapaRL(F) : F.tipo === 'Recomendações realizadas' ? htmlRecRealRL(F) : htmlVisitasRL(F);
   const o = opcoesFiltroOc(F);
   main.innerHTML = topo('Safra', 'Relatórios', `<button class="btn sec" onclick="ir('painel')">← Início</button>`) + `<section class="card filtros-reco"><div class="filtros-linha">
     ${campo('Produtor', `<select id="fr-prod">${optsProdutores(F.produtor, 'Todos', false)}</select>`)}
@@ -2952,9 +3008,9 @@ TELAS.relatorios = main => {
     ${campo('Cultura', `<select id="fr-cult">${opts(o.culturas, F.cultura, 'Todas')}</select>`)}
     ${campo('Fazenda', `<select id="fr-faz">${opts(o.fazendas, F.fazenda, 'Todas')}</select>`)}
     ${campo('Talhão', `<select id="fr-tal">${optsTalhoesAgrup(o.talhoes, F.talhao, 'Todos')}</select>`)}</div>
-    <div class="filtros-linha">${campo('Relatório', `<select id="fr-tipo">${optsFixas(['Visitas', 'Talhão', 'Mapa (GeoPackage)'], F.tipo, null)}</select>`)}
-    ${F.tipo === 'Mapa (GeoPackage)' ? '' : campo('Tipo', `<select id="fr-modo">${optsFixas(['Pontual', 'Histórico'], F.modo, null)}</select>`)}
-    ${F.tipo === 'Talhão' && F.modo !== 'Pontual' ? '' : campo('Período', `<select id="fr-per">${opts(PERIODOS_RL, F.periodo, null)}</select>`)}</div></section>
+    <div class="filtros-linha">${campo('Relatório', `<select id="fr-tipo">${optsFixas(['Visitas', 'Talhão', 'Recomendações realizadas', 'Mapa (GeoPackage)'], F.tipo, null)}</select>`)}
+    ${F.tipo === 'Mapa (GeoPackage)' || F.tipo === 'Recomendações realizadas' ? '' : campo('Tipo', `<select id="fr-modo">${optsFixas(['Pontual', 'Histórico'], F.modo, null)}</select>`)}
+    ${(F.tipo === 'Talhão' && F.modo !== 'Pontual') || F.tipo === 'Recomendações realizadas' ? '' : campo('Período', `<select id="fr-per">${opts(PERIODOS_RL, F.periodo, null)}</select>`)}</div></section>
     <section class="card">${corpo}</section>`;
   ligarFiltrosOc(F, 'fr');
   $('#fr-tipo').onchange = e => { F.tipo = e.target.value; rerender(); };
@@ -2969,6 +3025,11 @@ TELAS.relatorios = main => {
   const sit = $('#fr-sit'); if (sit) sit.onchange = e => { F.situacao = e.target.value; rerender(); };
   const ori = $('#fr-ori'); if (ori) ori.onchange = e => { F.origem = e.target.value; rerender(); };
   const sh = $('#rl-shape'); if (sh) sh.onclick = () => exportarGpkgOc(ocsMapaRL(F));
+  const tituloRR = tps => { const ps = [...new Set(tps.map(tp => nomeProdutor((pegaMesmoApagado('plano', tp.plano_id) || {}).produtor_id)))], fz = [...new Set(tps.map(tp => (pegaMesmoApagado('fazenda', fazTP(tp)) || {}).nome).filter(Boolean))];
+    return tps.length === 1 ? `${ps[0]} ${nomeCurtoTP(tps[0])}` : `${ps.length === 1 ? ps[0] : 'varios produtores'}${fz.length === 1 ? ' ' + fz[0] : ''}`; };
+  const rrT = $('#rl-rr-todos'); if (rrT) rrT.onclick = () => { const tps = planosFiltro(F).flatMap(pl => talhoesPlano(pl.id)).filter(tp => tpNoFiltroRL(tp, F) && recsRealizadasTP(tp).length)
+    .sort((a, b) => nomePlanoCurto(pegaMesmoApagado('plano', a.plano_id) || {}).localeCompare(nomePlanoCurto(pegaMesmoApagado('plano', b.plano_id) || {}), 'pt-BR') || fazTP(a).localeCompare(fazTP(b)) || nomeCurtoTP(a).localeCompare(nomeCurtoTP(b), 'pt-BR')); if (tps.length) relatorioRecRealizadas(tps, tituloRR(tps)); };
+  $$('[data-rlrr]').forEach(b => b.onclick = () => { const tp = pega('talhao_plano', b.dataset.rlrr); if (tp) relatorioRecRealizadas([tp], tituloRR([tp])); });
 };
 
 'use strict';
