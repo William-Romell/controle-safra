@@ -4120,7 +4120,7 @@ function iguais(a, b) { const s = x => JSON.stringify(x, (k, v) => (k === 'alter
 function juntar(locais, remotos, base) {
   const L = new Map(locais.map(r => [r.id, r])), R = new Map(remotos.map(r => [r.id, r]));
   const ids = new Set([...L.keys(), ...R.keys()]);
-  const res = { final: [], sobem: [], descem: [], apagaLocal: [], conflitos: [] };
+  const res = { final: [], sobem: [], descem: [], apagaLocal: [], conflitos: [], iguaisData: [] };
   for (const id of ids) {
     const l = L.get(id), r = R.get(id), b = base[id];
     if (id === 'config') { // configuração: junta campo a campo; numeração fica com o maior
@@ -4136,7 +4136,7 @@ function juntar(locais, remotos, base) {
       res.final.push(n); res.sobem.push(n); res.descem.push(n); continue;
     }
     if (l && r) {
-      if (l.alterado_em === r.alterado_em || iguais(l, r)) { res.final.push((l.alterado_em || '') >= (r.alterado_em || '') ? l : r); continue; }
+      if (l.alterado_em === r.alterado_em || iguais(l, r)) { const n = (l.alterado_em || '') >= (r.alterado_em || '') ? l : r; res.final.push(n); if (n !== l) res.iguaisData.push(n); continue; } // mesmo conteúdo com data de alteração diferente: este aparelho fica com a data do GitHub (senão ficava sempre "a enviar")
       const lMudou = b === undefined || l.alterado_em !== b, rMudou = b === undefined || r.alterado_em !== b;
       if (b === undefined) { const n = (l.alterado_em || '') >= (r.alterado_em || '') ? l : r; res.final.push(n); (n === l ? res.sobem : res.descem).push(n); continue; } // sem histórico: fica o mais recente
       if (lMudou && !rMudou) { res.final.push(l); res.sobem.push(l); }
@@ -4234,7 +4234,7 @@ async function sincronizar(tentativa = 1, auto = false) {
     if (g.conflito) { sincronizando = false; if (tentativa < 3) return sincronizar(tentativa + 1, auto); throw new Error('Outro aparelho está gravando ao mesmo tempo. Tente de novo em alguns segundos.'); }
     // aplica neste aparelho
     const cfgFinal = j.final.find(r => r.id === 'config');
-    const paraGravar = j.descem.filter(r => r.id !== 'config');
+    const paraGravar = j.descem.filter(r => r.id !== 'config').concat(j.iguaisData);
     if (cfgFinal) { const loc = {}; CONFIG_LOCAL.forEach(k => { if (CONFIG[k] !== undefined) loc[k] = CONFIG[k]; }); CONFIG = Object.assign(configPadrao(), cfgFinal, loc, { id: 'config', _t: 'config' }); paraGravar.push(CONFIG); }
     if (paraGravar.length) await gravar(paraGravar);
     if (j.apagaLocal.length) await apagarFisico(j.apagaLocal.map(r => r.id));
