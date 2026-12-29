@@ -494,6 +494,8 @@ const MUNICIPIOS={"GO":["Abadia de Goiás","Abadiânia","Acreúna","Adelândia",
 'use strict';
 /* ========= BANCO (IndexedDB, tudo carregado em memória) ========= */
 const DBNOME = 'ControleSafra', VERSAO_APP = '5.8';
+// código único desta atualização (preenchido pelo publicar.py: número + data/hora + impressão digital do arquivo). É o mesmo do sw.js do APP.
+const BUILD = 'cs-5.8-27-c9d8f0', BUILD_DATA = '29/12/2026 17:29';
 let idb = null;
 const MEM = {};           // MEM[tabela] = Map(id -> registro)
 const configPadrao = () => ({ id: 'config', _t: 'config', tecnico: { titulo: '', nome: '', empresa: '', crea: '' }, ultima_copia: null, indicadores: null, seq_ocorrencia: 0 });
@@ -1721,7 +1723,8 @@ TELAS.config = main => {
   </tbody></table>` : '<div class="vazio">A lixeira está vazia.</div>'}<div class="nota">Itens apagados ficam aqui por 30 dias e podem ser restaurados. Depois disso somem de vez.</div></section>
   ${cartaoSync()}
   ${cartaoAnexos()}
-  <section class="card"><h2>Sobre</h2><div class="nota">Versão do sistema: ${VERSAO_APP}</div></section></div>`;
+  <section class="card"><h2>Sobre</h2><div class="nota">Versão do sistema: ${VERSAO_APP}<br>Código da atualização: <b style="user-select:all">${esc(BUILD)}</b><br>Publicada em: ${esc(BUILD_DATA)}<div id="cfg-build-sw"></div></div></section></div>`;
+  setTimeout(conferirBuildGuardado, 50);
   const prev = () => { const a = [val('c-tit'), val('c-nome')].filter(Boolean).join(' '); $('#c-prev').textContent = [a, val('c-emp')].filter(Boolean).join(' · ') || '—'; };
   ['c-tit', 'c-nome', 'c-emp'].forEach(i => $('#' + i).oninput = prev);
   $('#c-salvar').onclick = async () => { if (!val('c-nome')) return toast('Informe o nome.', 1); CONFIG.tecnico = { titulo: val('c-tit'), nome: val('c-nome'), empresa: val('c-emp'), crea: val('c-crea') }; await salvarConfig(); sujo = false; toast('Dados do técnico salvos.'); rerender(); };
@@ -2731,7 +2734,7 @@ function historicoTalhaoHTML(tp, ate, ref = 'a visita', opc = {}) {
       if (dia) lin.h = hhmmss(horaOc(o));
       lin.rec = `<b>Ocor. Nº ${o.numero}</b> <span class="mut">${esc(o.natureza)}${o.situacao === 'Fechada' ? ' · fechada' : ''}${o.origem === 'Escritório' ? ' · escritório' : ''}</span>`;
       lin.pr = `<div class="hdesc">${esc(o.descricao || '')}</div>${atencaoMini(o)}`
-        + (dia ? `<div class="hgeo">${o.geo ? `${esc(txtGeo(o.geo))} · <a href="${linkMapa(o.geo)}">ver no mapa</a>` : 'sem localização capturada'}</div>${fotos.length ? `<div class="hfotos">${fotos.map(u => `<img src="${u}" alt="">`).join('')}</div>` : ''}` : '');
+        + (dia ? `<div class="hgeo">${o.geo ? `${esc(txtGeo(o.geo))} · <a href="${linkMapa(o.geo)}">ver no mapa</a>` : 'sem localização capturada'}</div>${fotos.length ? `<div class="hfotos">${fotos.map(f => `<img src="${f.u || f}" data-anx="${f.id || ''}" alt="">`).join('')}</div>` : ''}` : '');
     }
   });
   let fAtual = -1; const corpo = linhas.map(l => { const cab = l.f !== fAtual ? `<tr class="hfase"><td colspan="4">${nomes[l.f]}</td></tr>` : ''; fAtual = l.f;
@@ -2765,7 +2768,7 @@ async function relatorioDiaHTML(d, F = FOC, R = null) {
       const tp = pegaMesmoApagado('talhao_plano', tpId); if (!tp) continue; const g = porTp.get(tpId), pl0 = plantioTP(tp);
       const v = g.ls.sort((a, b) => ord(b) - ord(a))[0];
       const fotosOc = new Map(); // fotos das ocorrências do dia (entram no histórico, na linha de cada ocorrência)
-      for (const o of g.os) { const fs = []; for (const a of anexosVivos(o).filter(a => a.foto)) { const u = await fotoDataURL(a); if (u) fs.push(u); } if (fs.length) fotosOc.set(o.id, fs); }
+      for (const o of g.os) { const fs = []; for (const a of anexosVivos(o).filter(a => a.foto)) { const u = await fotoDataURL(a); if (u) fs.push({ u, id: a.id }); } if (fs.length) fotosOc.set(o.id, fs); }
       const cvTal = [nomeItem(tp.cultura_id), tp.variedade_id ? nomeItem(tp.variedade_id) : ''].filter(Boolean).join(' - ');
       blocos.push(`<div class="tal"><div class="th"><span class="tn">${e(nomeCurtoTP(tp))}</span> <span class="mut">- ${farea(tp.area_plantada)} ha</span>${notaTp(tpId) ? ` <span class="nt" style="color:${notaTp(tpId).cor}">● nota ${fnota(notaTp(tpId).nota)}</span>` : ''}${v ? ` <span class="e">${e(estTxt(v))}</span> <span class="mut"></span>` : ''}${pl0 ? ` <span class="mut">· DAP hoje ${difDias(pl0, hojeISO())}d</span>` : ''}${cvTal ? ` <span class="mut">· ${e(cvTal)}</span>` : ''}</div>${historicoTalhaoHTML(tp, d, 'a visita', { visita: d, fotos: fotosOc, desde: desdeRL(R, tp, d) }) || '<div class="mut reg">Sem registros neste talhão.</div>'}</div>`);
     }
@@ -2819,6 +2822,23 @@ function carregarLibsPdf() {
   return LIBS_PDF;
 }
 // monta o PDF (A4) a partir do HTML do relatório: página por página, quebrando entre talhões, registros e linhas (nunca no meio de um texto)
+// fotos nítidas no PDF: por cima da página (que é uma imagem) cola a foto guardada, como arquivo JPEG, sem abrir/redesenhar (quase não gasta memória)
+async function fotosOriginaisNoPdf(pdf, fotos, k, mg, y0) {
+  for (const f of fotos) { try {
+    // a guardada (até 1600 px, ~0,9 MB) é reduzida para 640 px (~80 KB): nítida no zoom (~550 dpi no quadro de 28 mm) e o PDF não fica gigante. Uma foto aberta por vez.
+    const r = await anxGet(f.id); const d = r && r.dados; if (!d) continue;
+    const u = URL.createObjectURL(d instanceof Blob ? d : new Blob([d], { type: r.tipo || 'image/jpeg' })), img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; });
+    const q = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * q); c.height = Math.round(img.naturalHeight * q);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); img.src = '';
+    const b = c.toDataURL('image/jpeg', 0.8), t = { w: c.width, h: c.height }; c.width = c.height = 0; if (!b || b.length < 100) continue;
+    const x = mg + f.l * k, y = mg + (f.t - y0) * k, w = f.w * k, h = f.h * k, e = Math.max(w / t.w, h / t.h), dw = t.w * e, dh = t.h * e; // mesmo enquadramento do relatório (preenche o quadro e corta as sobras)
+    pdf.saveGraphicsState(); pdf.rect(x, y, w, h, null); pdf.clip(); pdf.discardPath();
+    pdf.addImage(b, 'JPEG', x + (w - dw) / 2, y + (h - dh) / 2, dw, dh, 'anx-' + f.id, 'NONE'); pdf.restoreGraphicsState();
+  } catch (e) { console.warn('foto original no PDF', e); } }
+}
+// APP: mostra a versão guardada no aparelho para uso sem internet (deve ser igual ao código acima; se não for, falta aceitar a atualização)
+async function conferirBuildGuardado() { const el = $('#cfg-build-sw'); if (!el || !('caches' in window)) return; try { const ks = (await caches.keys()).filter(k => k.startsWith('cs-')); if (!ks.length) return;
+  el.innerHTML = ks.includes(BUILD) ? 'Guardada neste aparelho: <b style="color:#1F6B3A">a mesma ✓</b>' : `Guardada neste aparelho: <b style="color:#B3261E">${esc(ks.join(', '))}</b> · feche e abra o app para concluir a atualização`; } catch (e) { } }
 async function pdfDoRelatorio(html) {
   await carregarLibsPdf();
   const fr = document.createElement('iframe'); fr.setAttribute('aria-hidden', 'true');
@@ -2846,9 +2866,9 @@ async function pdfDoRelatorio(html) {
       // a página é calculada dentro da cópia que o html2canvas desenha (medida e desenho no mesmo lugar: nada sai cortado)
       let y0 = 0, H = 1, fim = false;
       while (!fim) {
-        let y1 = 0, Wc = 1;
+        let y1 = 0, Wc = 1, fotosPg = [];
         const cv = await html2canvas(caixa, { scale: ESC, backgroundColor: '#ffffff', logging: false, useCORS: true, windowWidth: 820, onclone: d => {
-          const cx = d.querySelector(`[data-pdf-caixa="${idCx}"]`), al = cx.firstElementChild; // a folha desta vez (não a primeira do relatório) al.style.marginTop = '0'; cx.style.height = 'auto';
+          const cx = d.querySelector(`[data-pdf-caixa="${idCx}"]`), al = cx.firstElementChild; al.style.marginTop = '0'; cx.style.height = 'auto'; // al = a folha desta vez (não a primeira do relatório)
           const r0 = al.getBoundingClientRect(); Wc = r0.width; H = al.scrollHeight; const altPx = altPag * (Wc / larg);
           const med = sel => [...al.querySelectorAll(sel)].map(e => { const r = e.getBoundingClientRect(); return { t: r.top - r0.top, b: r.bottom - r0.top }; });
           const pecas = med('.hl,.hf,.ht,.th,.pc,.reg,.atencao,tr,p,li,h1,h2,h3,.rtal,.dia,.cab,.rod,img,.foto,.oc,.rr-ap,.rr-cl').filter(x => x.b - x.t < altPx * 0.5);
@@ -2856,6 +2876,7 @@ async function pdfDoRelatorio(html) {
           const proibido = y => pecas.some(f => y > f.t + 0.5 && y < f.b - 0.5) || titulos.some(f => y > f.t + 0.5 && y < f.b);
           y1 = Math.min(H, y0 + altPx);
           if (y1 < H) { const c = [...new Set([...pecas.map(x => x.t), ...pecas.map(x => x.b), ...med('.tal,.hist,.hg').map(x => x.t)])].filter(y => y > y0 + altPx * 0.35 && y <= y1 && !proibido(y)).sort((a, b) => a - b); if (c.length) y1 = c[c.length - 1]; }
+          fotosPg = [...al.querySelectorAll('img[data-anx]')].filter(e => e.dataset.anx).map(e => { const r = e.getBoundingClientRect(); return { id: e.dataset.anx, l: r.left - r0.left, t: r.top - r0.top, w: r.width, h: r.height }; });
           al.style.marginTop = -y0 + 'px'; cx.style.height = Math.ceil(y1 - y0) + 'px';
         } });
         if (pg++) pdf.addPage();
@@ -2863,8 +2884,8 @@ async function pdfDoRelatorio(html) {
         const sx = cv.width / Wc, hpx = Math.max(1, Math.min(cv.height, Math.round((y1 - y0) * sx)));
         const fat = document.createElement('canvas'); fat.width = cv.width; fat.height = hpx; const g2 = fat.getContext('2d'); g2.fillStyle = '#fff'; g2.fillRect(0, 0, fat.width, hpx); g2.drawImage(cv, 0, 0);
         pdf.addImage(fat.toDataURL('image/jpeg', 0.82), 'JPEG', mg, mg, larg, hpx * larg / cv.width);
-        const wcv = cv.width; cv.width = cv.height = 0; fat.width = fat.height = 0; await pausa(); // libera a memória do desenho antes da próxima página
-        void wcv;
+        cv.width = cv.height = 0; fat.width = fat.height = 0; await pausa(); // libera a memória do desenho antes da próxima página
+        await fotosOriginaisNoPdf(pdf, fotosPg.filter(f => f.t >= y0 - 0.5 && f.t + f.h <= y1 + 0.5), larg / Wc, mg, y0);
         y0 = y1; fim = y0 >= H - 2;
       }
     }
@@ -2992,7 +3013,7 @@ function relatorioRecRealizadas(tps, titulo) {
   ${CSS_HIST}.pc{white-space:normal}
   @media print{.barra{display:none}body{background:#fff}.folha{box-shadow:none;margin:0;padding:0;max-width:none}.folha+.folha{break-before:page;page-break-before:always}}
   @media (pointer:coarse){.so-pc{display:none}}
-  @media (max-width:700px){.folha{padding:14px;margin:8px}.cab{flex-direction:column;gap:4px}.tec{text-align:left}.rr-c{width:auto;display:block}.rr-cl{display:block}}
+  @media (max-width:700px){.folha{padding:14px;margin:8px}.cab{flex-direction:column;gap:4px}.tec{text-align:left}.rr-c{width:auto;display:block}.rr-cl{display:block}.rr-es{flex-basis:100%;height:0}.rr-fx{row-gap:0;padding:5px 8px}.rr-pi{border:0;background:none;padding:0 8px 0 0;border-radius:0;font-size:8pt}.rr-pi+.rr-pi:before{content:"·";color:#9aa;margin-right:8px;font-weight:400}}
   </style></head><body><div class="barra"><button onclick="if(window.opener&&!window.opener.closed){try{window.opener.focus()}catch(e){}window.close();setTimeout(function(){history.back()},300)}else{history.back()}">← Voltar ao sistema</button><button id="bpdf" onclick="gerarPdf()">Gerar PDF para enviar</button><button class="so-pc" onclick="print()">Imprimir / salvar em PDF</button></div>
   ${tps.map(folhaRecRealizadas).join('')}${scriptPdfRel(nome)}</body></html>`;
   w.document.open(); w.document.write(html); w.document.close();
